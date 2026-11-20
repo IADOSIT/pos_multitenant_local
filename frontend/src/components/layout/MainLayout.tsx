@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { useAdminContextStore } from '../../store/adminContext.store';
@@ -28,6 +28,11 @@ import PageHeader from './PageHeader';
 import { navItems } from './navItems';
 import AsignarRepartidorModal from '../pos/AsignarRepartidorModal';
 import { useRepartidoresCtlStore } from '../../store/repartidoresCtl.store';
+import BotonAsistente from '../asistente/BotonAsistente';
+import { useAsistenteIaStore } from '../../store/asistenteIa.store';
+
+// El panel del asistente se descarga solo si la empresa/tienda lo tiene encendido y se abre.
+const PanelAsistente = lazy(() => import('../asistente/PanelAsistente'));
 
 // Título de respaldo por ruta para el header estandarizado (cuando la pantalla no fija el suyo).
 const PAGE_TITLES: Record<string, string> = {
@@ -149,6 +154,19 @@ export default function MainLayout() {
     }
   }, [tiendaCtxId]);
 
+  // Asistente del negocio: apagado hasta que el servidor confirme que esta empresa/tienda
+  // lo tiene habilitado. Se vuelve a consultar al cambiar de tienda o al guardar su configuración.
+  const asistenteHabilitado = useAsistenteIaStore((s) => s.habilitado);
+  const asistenteAbierto = useAsistenteIaStore((s) => s.abierto);
+  useEffect(() => {
+    if (!user?.id) return;
+    const contexto = `${user.id}|${viewAs?.tienda_id || ''}|${tiendaCtxId || ''}`;
+    const cargar = () => { useAsistenteIaStore.getState().cargarEstado(contexto); };
+    cargar();
+    window.addEventListener('asistente-ia:cambio', cargar);
+    return () => window.removeEventListener('asistente-ia:cambio', cargar);
+  }, [user?.id, viewAs?.tienda_id, tiendaCtxId]);
+
   // Branding del sidebar: al "ver como" tienda, mostrar el nombre/logo de ESA empresa,
   // no los de la cuenta del superadmin (era confuso ver "Cafetería Aroma" viendo otra).
   const [ctxEmpresa, setCtxEmpresa] = useState<{ nombre: string; logo_url: string | null } | null>(null);
@@ -201,6 +219,7 @@ export default function MainLayout() {
   }, []);
 
   const handleLogout = () => {
+    useAsistenteIaStore.getState().apagar();
     logout();
     navigate('/login');
   };
@@ -398,6 +417,7 @@ export default function MainLayout() {
           <span className="font-bold text-sm">{brandNombre}</span>
         </div>
         <div className="flex items-center gap-1">
+          <BotonAsistente compacto />
           <EstadoOffline />
           <button onClick={toggleTeclado} title="Teclado en pantalla" className={`p-1 ${tecladoActivo ? 'text-blue-400' : 'text-slate-400'}`}><Keyboard size={20} /></button>
           <button onClick={lock} className="p-1 text-slate-400 hover:text-yellow-400"><Lock size={20} /></button>
@@ -523,6 +543,13 @@ export default function MainLayout() {
 
       {/* Control de Repartidores: tras cobrar, pregunta quien lleva el pedido (solo si la tienda lo tiene) */}
       {repartidoresCtl && !isLocked && tiendaCtxId && <AsignarRepartidorModal tiendaId={tiendaCtxId} />}
+
+      {/* Asistente del negocio: panel independiente de la pantalla (solo si está habilitado) */}
+      {asistenteHabilitado && asistenteAbierto && !isLocked && (
+        <Suspense fallback={null}>
+          <PanelAsistente />
+        </Suspense>
+      )}
 
       {/* Lock screen overlay */}
       {isLocked && <LockScreen />}

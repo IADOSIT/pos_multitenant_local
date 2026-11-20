@@ -10,6 +10,7 @@ import { Producto } from '../../types';
 import { money } from '../../utils/money';
 import PayModal from '../../components/pos/PayModal';
 import EstadoOffline from '../../components/pos/EstadoOffline';
+import BotonAsistente from '../../components/asistente/BotonAsistente';
 import { Minus, Plus, Trash2, ShoppingCart, ScanLine, HelpCircle, Keyboard, X, FilePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -342,6 +343,10 @@ export default function POSRetailPage() {
                 </div>
               </div>
             )}
+          </div>
+          {/* Asistente del negocio (solo si el superadmin lo habilitó; en móvil va en la barra superior) */}
+          <div className="hidden md:flex shrink-0">
+            <BotonAsistente />
           </div>
           <EstadoOffline />
           <button onClick={() => setShowHelp(true)} title="Atajos de teclado (Alt+H)"

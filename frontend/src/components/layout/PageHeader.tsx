@@ -1,12 +1,20 @@
 import { usePageHeaderStore } from '../../store/pageHeader.store';
+import BotonAsistente from '../asistente/BotonAsistente';
 
 // Header estandarizado para las pantallas admin: barra de ancho completo con
 // icono + título + subtítulo a la izquierda y una toolbar de acciones a la derecha.
 // Recibe un fallback (título por ruta) para cuando la pantalla aún no fija su header.
+// El botón del asistente solo aparece si el superadmin lo habilitó (en móvil va en la barra superior).
 export default function PageHeader({ fallbackTitle }: { fallbackTitle?: string }) {
   const config = usePageHeaderStore((s) => s.config);
   const title = config?.title || fallbackTitle;
-  if (!title) return null;
+  if (!title) {
+    return (
+      <div className="hidden md:block fixed top-3 right-4 z-30">
+        <BotonAsistente />
+      </div>
+    );
+  }
   const Icon = config?.icon;
 
   return (
@@ -21,6 +29,9 @@ export default function PageHeader({ fallbackTitle }: { fallbackTitle?: string }
         {config?.subtitle && <p className="text-xs text-slate-400 leading-tight truncate">{config.subtitle}</p>}
       </div>
       {config?.actions && <div className="flex items-center gap-2 shrink-0">{config.actions}</div>}
+      <div className="hidden md:flex shrink-0">
+        <BotonAsistente />
+      </div>
     </header>
   );
 }

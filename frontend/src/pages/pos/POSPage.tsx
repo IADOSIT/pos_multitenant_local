@@ -18,6 +18,7 @@ import toast from 'react-hot-toast';
 import CartPanel from '../../components/pos/CartPanel';
 import PayModal from '../../components/pos/PayModal';
 import EstadoOffline from '../../components/pos/EstadoOffline';
+import BotonAsistente from '../../components/asistente/BotonAsistente';
 import AbrirCuentaModal from '../../components/pos/AbrirCuentaModal';
 import DevolucionBuscarModal from '../../components/pos/DevolucionBuscarModal';
 import DevolucionModal from '../../components/pos/DevolucionModal';
@@ -900,6 +901,11 @@ export default function POSPage() {
               <span className="hidden sm:inline">Cajon</span>
             </button>
           )}
+
+          {/* Asistente del negocio (solo si el superadmin lo habilitó; en móvil va en la barra superior) */}
+          <div className="hidden md:flex shrink-0">
+            <BotonAsistente />
+          </div>
 
           <div className="flex items-center gap-1 text-xs text-slate-400">
             {isOnline ? <Wifi size={16} className="text-green-400" /> : <WifiOff size={16} className="text-red-400" />}

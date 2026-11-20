@@ -489,3 +489,16 @@ export const mantenimientoApi = {
   actualizar:  (paquete?: string) =>
     api.post('/mantenimiento/actualizar', paquete ? { paquete } : {}, { timeout: 25 * 60 * 1000 }),
 };
+
+// Asistente de negocio (opcional por empresa o tienda; lo habilita el superadmin)
+export const asistenteIaApi = {
+  estado: () => api.get('/asistente-ia/estado'),
+  chat: (mensajes: { rol: 'usuario' | 'asistente'; texto: string }[]) =>
+    api.post('/asistente-ia/chat', { mensajes }, { timeout: 240000 }),
+  config: (empresa_id: number, tienda_id?: number | null) =>
+    api.get('/asistente-ia/config', { params: { empresa_id, ...(tienda_id ? { tienda_id } : {}) } }),
+  guardar: (data: any) => api.put('/asistente-ia/config', data),
+  heredar: (empresa_id: number, tienda_id: number) =>
+    api.delete('/asistente-ia/config', { params: { empresa_id, tienda_id } }),
+  probar: (data: any) => api.post('/asistente-ia/probar', data, { timeout: 90000 }),
+};

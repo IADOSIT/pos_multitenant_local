@@ -61,6 +61,7 @@ const DEFAULT_CAMPOS: Record<CampoKey, CampoFormularioConfig> = {
 };
 
 import { usePageHeader } from '../../store/pageHeader.store';
+import TarjetaAsistenteIa from '../../components/asistente/TarjetaAsistenteIa';
 
 // ── Presets de tipo de negocio (Punto 1 posv2) ──────────────────────────────
 // Fijos en frontend (sin tabla nueva): cada preset es un parche sobre config_pos
@@ -1433,6 +1434,16 @@ export default function ConfiguracionPage() {
               </div>
             )}
           </div>
+
+          {/* Asistente del negocio: se enciende por empresa (todas sus tiendas) o solo para una tienda */}
+          {especSelEmpresaId && (
+            <TarjetaAsistenteIa
+              empresaId={especSelEmpresaId}
+              empresaNombre={especEmpresas.find((e) => e.id === especSelEmpresaId)?.nombre}
+              tiendaId={selected && Number(selected.empresa_id) === especSelEmpresaId ? selected.id : null}
+              tiendaNombre={selected?.nombre}
+            />
+          )}
 
           {!selected ? (
             <div className="card text-center text-slate-500 py-6 text-sm">Selecciona Tenant → Empresa → Tienda para configurar</div>
