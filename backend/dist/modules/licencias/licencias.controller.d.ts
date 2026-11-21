@@ -3,6 +3,30 @@ export declare class LicenciasController {
     private service;
     constructor(service: LicenciasService);
     getEstado(scope: any): Promise<{
+        id: null;
+        tenant_id: null;
+        codigo_instalacion: null;
+        plan: string;
+        features: string[];
+        max_tiendas: null;
+        max_usuarios: null;
+        fecha_inicio: null;
+        fecha_fin: null;
+        grace_days: number;
+        estado: import("./licencia.entity").LicenciaEstado;
+        dias_restantes: null;
+        en_grace: boolean;
+        dias_grace_restantes: number;
+        expirada: boolean;
+        solo_lectura: boolean;
+        bloqueada: boolean;
+        suspendida: boolean;
+        obligatoria: boolean;
+        offline_allowed: boolean;
+        permanente: boolean;
+        machine_locked: boolean;
+        machine_fingerprint_set: boolean;
+    } | {
         id: number;
         tenant_id: number;
         codigo_instalacion: string;
@@ -20,6 +44,8 @@ export declare class LicenciasController {
         expirada: boolean;
         solo_lectura: boolean;
         bloqueada: boolean;
+        suspendida: boolean;
+        obligatoria: boolean;
         offline_allowed: boolean;
         permanente: boolean;
         machine_locked: boolean;
@@ -34,6 +60,30 @@ export declare class LicenciasController {
         machine_fingerprint?: string;
     }): Promise<import("./licencia.entity").Licencia>;
     heartbeat(scope: any): Promise<{
+        id: null;
+        tenant_id: null;
+        codigo_instalacion: null;
+        plan: string;
+        features: string[];
+        max_tiendas: null;
+        max_usuarios: null;
+        fecha_inicio: null;
+        fecha_fin: null;
+        grace_days: number;
+        estado: import("./licencia.entity").LicenciaEstado;
+        dias_restantes: null;
+        en_grace: boolean;
+        dias_grace_restantes: number;
+        expirada: boolean;
+        solo_lectura: boolean;
+        bloqueada: boolean;
+        suspendida: boolean;
+        obligatoria: boolean;
+        offline_allowed: boolean;
+        permanente: boolean;
+        machine_locked: boolean;
+        machine_fingerprint_set: boolean;
+    } | {
         id: number;
         tenant_id: number;
         codigo_instalacion: string;
@@ -51,6 +101,8 @@ export declare class LicenciasController {
         expirada: boolean;
         solo_lectura: boolean;
         bloqueada: boolean;
+        suspendida: boolean;
+        obligatoria: boolean;
         offline_allowed: boolean;
         permanente: boolean;
         machine_locked: boolean;
@@ -78,6 +130,15 @@ export declare class LicenciasController {
         codigo_raw: string;
         codigo_formateado: string;
     };
+    activarDirecto(id: number, body: {
+        plan?: string;
+        meses?: number;
+        max_tiendas?: number;
+        max_usuarios?: number;
+        grace_days?: number;
+        offline_allowed?: boolean;
+        machine_locked?: boolean;
+    }): Promise<import("./licencia.entity").Licencia>;
     suspender(id: number): Promise<import("./licencia.entity").Licencia>;
     reactivar(id: number): Promise<import("./licencia.entity").Licencia>;
     update(id: number, data: any): Promise<import("./licencia.entity").Licencia | null>;

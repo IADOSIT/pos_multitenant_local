@@ -4,12 +4,15 @@ import { Tenant } from '../tenants/tenant.entity';
 import { Empresa } from '../empresas/empresa.entity';
 import { Tienda } from '../tiendas/tienda.entity';
 import { CreateUserWizardDto } from './dto/create-user.dto';
+import { LicenciasService } from '../licencias/licencias.service';
 export declare class UsersService {
     private usersRepo;
     private tenantsRepo;
     private empresasRepo;
     private tiendasRepo;
-    constructor(usersRepo: Repository<User>, tenantsRepo: Repository<Tenant>, empresasRepo: Repository<Empresa>, tiendasRepo: Repository<Tienda>);
+    private licencias;
+    private readonly logger;
+    constructor(usersRepo: Repository<User>, tenantsRepo: Repository<Tenant>, empresasRepo: Repository<Empresa>, tiendasRepo: Repository<Tienda>, licencias: LicenciasService);
     findAll(scope: any): Promise<User[]>;
     findOne(id: number, scope: any): Promise<User>;
     createWithWizard(dto: CreateUserWizardDto, scope: any): Promise<{

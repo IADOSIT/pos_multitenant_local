@@ -51,6 +51,9 @@ let LicenciasController = class LicenciasController {
             codigo_formateado: this.service.formatCode(raw),
         };
     }
+    activarDirecto(id, body) {
+        return this.service.activarDirecto(id, body || {});
+    }
     suspender(id) {
         return this.service.suspender(id);
     }
@@ -132,6 +135,16 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], LicenciasController.prototype, "generarCodigo", null);
+__decorate([
+    (0, common_1.Post)(':id/activar-directo'),
+    (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt'), roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('superadmin'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, Object]),
+    __metadata("design:returntype", void 0)
+], LicenciasController.prototype, "activarDirecto", null);
 __decorate([
     (0, common_1.Post)(':id/suspender'),
     (0, common_1.UseGuards)((0, passport_1.AuthGuard)('jwt'), roles_guard_1.RolesGuard),

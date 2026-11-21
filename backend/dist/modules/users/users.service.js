@@ -21,12 +21,15 @@ const user_entity_1 = require("./user.entity");
 const tenant_entity_1 = require("../tenants/tenant.entity");
 const empresa_entity_1 = require("../empresas/empresa.entity");
 const tienda_entity_1 = require("../tiendas/tienda.entity");
+const licencias_service_1 = require("../licencias/licencias.service");
 let UsersService = class UsersService {
-    constructor(usersRepo, tenantsRepo, empresasRepo, tiendasRepo) {
+    constructor(usersRepo, tenantsRepo, empresasRepo, tiendasRepo, licencias) {
         this.usersRepo = usersRepo;
         this.tenantsRepo = tenantsRepo;
         this.empresasRepo = empresasRepo;
         this.tiendasRepo = tiendasRepo;
+        this.licencias = licencias;
+        this.logger = new common_1.Logger('UsersService');
     }
     async findAll(scope) {
         const where = {};
@@ -64,6 +67,12 @@ let UsersService = class UsersService {
                 });
                 const saved = await this.tenantsRepo.save(tenant);
                 tenant_id = saved.id;
+                try {
+                    await this.licencias.crearParaClienteNuevo(saved.id);
+                }
+                catch (e) {
+                    this.logger.warn(`No se pudo crear la licencia del cliente ${saved.id}: ${e?.message || e}`);
+                }
             }
             if (dto.nueva_empresa && tenant_id) {
                 const empresa = this.empresasRepo.create({
@@ -162,6 +171,7 @@ exports.UsersService = UsersService = __decorate([
     __metadata("design:paramtypes", [typeorm_2.Repository,
         typeorm_2.Repository,
         typeorm_2.Repository,
-        typeorm_2.Repository])
+        typeorm_2.Repository,
+        licencias_service_1.LicenciasService])
 ], UsersService);
 //# sourceMappingURL=users.service.js.map

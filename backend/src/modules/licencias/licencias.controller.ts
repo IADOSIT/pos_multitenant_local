@@ -82,6 +82,22 @@ export class LicenciasController {
     };
   }
 
+  // Activa o renueva en un clic (sin código ni enlace) para clientes de la nube.
+  @Post(':id/activar-directo')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles('superadmin')
+  activarDirecto(@Param('id', ParseIntPipe) id: number, @Body() body: {
+    plan?: string;
+    meses?: number;
+    max_tiendas?: number;
+    max_usuarios?: number;
+    grace_days?: number;
+    offline_allowed?: boolean;
+    machine_locked?: boolean;
+  }) {
+    return this.service.activarDirecto(id, body || {});
+  }
+
   @Post(':id/suspender')
   @UseGuards(AuthGuard('jwt'), RolesGuard)
   @Roles('superadmin')

@@ -222,6 +222,7 @@ export const licenciasApi = {
   generarToken: (licencia_id: number, activation_code: string) => api.post('/licencias/generar-token', { licencia_id, activation_code }),
   suspender: (id: number) => api.post(`/licencias/${id}/suspender`),
   reactivar: (id: number) => api.post(`/licencias/${id}/reactivar`),
+  activarDirecto: (id: number, data: any) => api.post(`/licencias/${id}/activar-directo`, data),
   update: (id: number, data: any) => api.put(`/licencias/${id}`, data),
   delete: (id: number) => api.delete(`/licencias/${id}`),
 };

@@ -25,9 +25,21 @@ const PLAN_DEFAULTS = {
     pro: { max_tiendas: 3, max_usuarios: 10, features: ['pos', 'caja', 'pedidos', 'reportes', 'dashboard'], grace_days: 15 },
     enterprise: { max_tiendas: 999, max_usuarios: 999, features: ['pos', 'caja', 'pedidos', 'reportes', 'dashboard', 'kiosco', 'multitenant'], grace_days: 30 },
 };
+function fechaLocal(d) {
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+const CACHE_BLOQUEO_MS = 60_000;
 let LicenciasService = class LicenciasService {
     constructor(repo) {
         this.repo = repo;
+        this.cacheBloqueo = new Map();
+    }
+    olvidarBloqueo(tenantId) {
+        if (tenantId)
+            this.cacheBloqueo.delete(Number(tenantId));
+        else
+            this.cacheBloqueo.clear();
     }
     deriveKey() {
         return crypto.scryptSync(LICENSE_SECRET, 'iados-lic-salt', 32);
@@ -68,26 +80,30 @@ let LicenciasService = class LicenciasService {
         return `INS-${hmac}`;
     }
     generarCodigoActivacion(data) {
+        return this.encrypt(this.armarPayload(data));
+    }
+    armarPayload(data, desde) {
         const defaults = PLAN_DEFAULTS[data.plan] || PLAN_DEFAULTS.basico;
-        const permanente = data.meses === 0;
+        const meses = Number(data.meses) || 0;
+        const permanente = meses === 0;
         const now = new Date();
-        const fin = permanente ? null : new Date(now);
+        const fin = permanente ? null : new Date(desde && desde > now ? desde : now);
         if (fin)
-            fin.setMonth(fin.getMonth() + data.meses);
+            fin.setMonth(fin.getMonth() + meses);
         const payload = {
             t: data.tenant_id,
             p: data.plan,
             mt: data.max_tiendas ?? defaults.max_tiendas,
             mu: data.max_usuarios ?? defaults.max_usuarios,
             f: data.features ?? defaults.features,
-            fi: now.toISOString().slice(0, 10),
-            ff: fin ? fin.toISOString().slice(0, 10) : null,
+            fi: fechaLocal(now),
+            ff: fin ? fechaLocal(fin) : null,
             g: data.grace_days ?? defaults.grace_days,
             o: data.offline_allowed !== false,
             perm: permanente,
             ml: data.machine_locked || false,
         };
-        return this.encrypt(payload);
+        return payload;
     }
     applyPayload(lic, payload, machineFingerprint) {
         lic.codigo_activacion = this.encrypt(payload);
@@ -112,6 +128,8 @@ let LicenciasService = class LicenciasService {
         }
     }
     async activar(tenantId, codigoFormateado, machineFingerprint) {
+        if (!tenantId)
+            throw new common_1.BadRequestException('Elige primero el cliente al que pertenece la licencia');
         const raw = this.unformatCode(codigoFormateado);
         const payload = this.decrypt(raw);
         let lic = await this.repo.findOne({ where: { tenant_id: tenantId } });
@@ -123,7 +141,9 @@ let LicenciasService = class LicenciasService {
         }
         lic.codigo_activacion = raw;
         this.applyPayload(lic, payload, machineFingerprint);
-        return this.repo.save(lic);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(tenantId);
+        return guardada;
     }
     async generarToken(licenciaId, activationCode) {
         const lic = await this.repo.findOneOrFail({ where: { id: licenciaId } });
@@ -151,7 +171,9 @@ let LicenciasService = class LicenciasService {
         lic.codigo_activacion = lic.activation_token_code;
         this.applyPayload(lic, payload, machineFingerprint);
         lic.activation_token_used = true;
-        return this.repo.save(lic);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(lic.tenant_id);
+        return guardada;
     }
     async getOrCreateTrial(tenantId) {
         let lic = await this.repo.findOne({ where: { tenant_id: tenantId } });
@@ -175,6 +197,113 @@ let LicenciasService = class LicenciasService {
         }));
         return lic;
     }
+    async crearParaClienteNuevo(tenantId) {
+        const existente = await this.repo.findOne({ where: { tenant_id: tenantId } });
+        if (existente)
+            return existente;
+        const now = new Date();
+        const fin = new Date(now);
+        fin.setDate(fin.getDate() + 30);
+        const lic = await this.repo.save(this.repo.create({
+            tenant_id: tenantId,
+            codigo_instalacion: this.generateInstallCode(tenantId),
+            plan: licencia_entity_1.LicenciaPlan.PRO,
+            features: PLAN_DEFAULTS.pro.features,
+            max_tiendas: 2,
+            max_usuarios: 5,
+            fecha_inicio: fechaLocal(now),
+            fecha_fin: fechaLocal(fin),
+            grace_days: 7,
+            offline_allowed: true,
+            estado: licencia_entity_1.LicenciaEstado.TRIAL,
+            obligatoria: true,
+        }));
+        this.olvidarBloqueo(tenantId);
+        return lic;
+    }
+    async activarDirecto(id, data) {
+        const lic = await this.repo.findOne({ where: { id } });
+        if (!lic)
+            throw new common_1.NotFoundException('Licencia no encontrada');
+        const plan = data.plan && PLAN_DEFAULTS[data.plan] ? data.plan : (lic.plan || 'basico');
+        const meses = data.meses === undefined || data.meses === null ? 12 : Math.max(0, Math.floor(Number(data.meses) || 0));
+        const v = this.vigencia(lic);
+        const vigente = lic.estado === licencia_entity_1.LicenciaEstado.ACTIVA && !lic.permanente && !!v.fin && v.fin > new Date();
+        const payload = this.armarPayload({
+            tenant_id: lic.tenant_id,
+            plan,
+            meses,
+            max_tiendas: data.max_tiendas,
+            max_usuarios: data.max_usuarios,
+            grace_days: data.grace_days,
+            offline_allowed: data.offline_allowed,
+            machine_locked: data.machine_locked ?? lic.machine_locked,
+        }, vigente && v.fin ? v.fin : undefined);
+        this.applyPayload(lic, payload);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(lic.tenant_id);
+        return guardada;
+    }
+    finDelDia(fecha) {
+        if (!fecha)
+            return null;
+        if (fecha instanceof Date)
+            return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate(), 23, 59, 59);
+        const m = String(fecha).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) {
+            const d = new Date(fecha);
+            return isNaN(d.getTime()) ? null : d;
+        }
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59);
+    }
+    vigencia(lic) {
+        const hoy = new Date();
+        const dia = 1000 * 60 * 60 * 24;
+        const fin = lic.permanente ? null : this.finDelDia(lic.fecha_fin);
+        if (!fin)
+            return { fin: null, diasRestantes: 9999, enGrace: false, diasGraceRestantes: 0, expirada: false };
+        const finGracia = new Date(fin);
+        finGracia.setDate(finGracia.getDate() + (Number(lic.grace_days) || 0));
+        const enGrace = hoy > fin && hoy <= finGracia;
+        return {
+            fin,
+            diasRestantes: Math.ceil((fin.getTime() - hoy.getTime()) / dia),
+            enGrace,
+            diasGraceRestantes: enGrace ? Math.ceil((finGracia.getTime() - hoy.getTime()) / dia) : 0,
+            expirada: hoy > finGracia,
+        };
+    }
+    calcularBloqueo(lic) {
+        if (!lic || !lic.obligatoria)
+            return null;
+        if (lic.estado === licencia_entity_1.LicenciaEstado.SUSPENDIDA)
+            return 'LICENSE_SUSPENDED';
+        if (lic.permanente)
+            return null;
+        return this.vigencia(lic).expirada ? 'LICENSE_EXPIRED' : null;
+    }
+    async motivoDeBloqueo(tenantId) {
+        const id = Number(tenantId);
+        if (!id)
+            return null;
+        const ahora = Date.now();
+        const guardado = this.cacheBloqueo.get(id);
+        if (guardado && guardado.hasta > ahora)
+            return guardado.motivo;
+        const lic = await this.repo.findOne({ where: { tenant_id: id } });
+        const motivo = this.calcularBloqueo(lic);
+        this.cacheBloqueo.set(id, { hasta: ahora + CACHE_BLOQUEO_MS, motivo });
+        return motivo;
+    }
+    estadoSinCliente() {
+        return {
+            id: null, tenant_id: null, codigo_instalacion: null, plan: 'enterprise', features: [],
+            max_tiendas: null, max_usuarios: null, fecha_inicio: null, fecha_fin: null, grace_days: 0,
+            estado: licencia_entity_1.LicenciaEstado.ACTIVA, dias_restantes: null, en_grace: false, dias_grace_restantes: 0,
+            expirada: false, solo_lectura: false, bloqueada: false, suspendida: false, obligatoria: false,
+            offline_allowed: true, permanente: true, machine_locked: false, machine_fingerprint_set: false,
+        };
+    }
     async refreshEstado(lic) {
         if (lic.estado === licencia_entity_1.LicenciaEstado.SUSPENDIDA)
             return lic;
@@ -185,12 +314,12 @@ let LicenciasService = class LicenciasService {
             }
             return lic;
         }
-        if (!lic.fecha_fin)
-            return lic;
         const hoy = new Date();
-        const fin = new Date(lic.fecha_fin);
+        const fin = this.finDelDia(lic.fecha_fin);
+        if (!fin)
+            return lic;
         const graceEnd = new Date(fin);
-        graceEnd.setDate(graceEnd.getDate() + lic.grace_days);
+        graceEnd.setDate(graceEnd.getDate() + (Number(lic.grace_days) || 0));
         let nuevoEstado = lic.estado;
         if (hoy <= fin) {
             nuevoEstado = lic.estado === licencia_entity_1.LicenciaEstado.TRIAL ? licencia_entity_1.LicenciaEstado.TRIAL : licencia_entity_1.LicenciaEstado.ACTIVA;
@@ -208,22 +337,14 @@ let LicenciasService = class LicenciasService {
         return lic;
     }
     async getEstado(tenantId) {
+        if (!tenantId)
+            return this.estadoSinCliente();
         const lic = await this.getOrCreateTrial(tenantId);
-        const hoy = new Date();
-        let diasRestantes = 9999;
-        let enGrace = false;
-        let diasGraceRestantes = 0;
-        let expirada = false;
-        if (!lic.permanente && lic.fecha_fin) {
-            const fin = new Date(lic.fecha_fin);
-            const graceEnd = new Date(fin);
-            graceEnd.setDate(graceEnd.getDate() + lic.grace_days);
-            diasRestantes = Math.ceil((fin.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24));
-            enGrace = hoy > fin && hoy <= graceEnd;
-            diasGraceRestantes = enGrace ? Math.ceil((graceEnd.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24)) : 0;
-            expirada = hoy > graceEnd;
-        }
-        const bloqueada = !lic.permanente && expirada && lic.estado !== licencia_entity_1.LicenciaEstado.SUSPENDIDA;
+        const { diasRestantes, enGrace, diasGraceRestantes, expirada } = this.vigencia(lic);
+        const suspendida = lic.estado === licencia_entity_1.LicenciaEstado.SUSPENDIDA;
+        const bloqueada = lic.obligatoria
+            ? this.calcularBloqueo(lic) !== null
+            : !lic.permanente && expirada && !suspendida;
         const soloLectura = bloqueada;
         return {
             id: lic.id,
@@ -243,6 +364,8 @@ let LicenciasService = class LicenciasService {
             expirada,
             solo_lectura: soloLectura,
             bloqueada,
+            suspendida,
+            obligatoria: !!lic.obligatoria,
             offline_allowed: lic.offline_allowed,
             permanente: lic.permanente,
             machine_locked: lic.machine_locked,
@@ -250,6 +373,8 @@ let LicenciasService = class LicenciasService {
         };
     }
     async heartbeat(tenantId) {
+        if (!tenantId)
+            return this.estadoSinCliente();
         const lic = await this.repo.findOne({ where: { tenant_id: tenantId } });
         if (lic) {
             lic.last_heartbeat = new Date();
@@ -272,19 +397,25 @@ let LicenciasService = class LicenciasService {
     async suspender(id) {
         const lic = await this.repo.findOneOrFail({ where: { id } });
         lic.estado = licencia_entity_1.LicenciaEstado.SUSPENDIDA;
-        return this.repo.save(lic);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(lic.tenant_id);
+        return guardada;
     }
     async reactivar(id) {
         const lic = await this.repo.findOneOrFail({ where: { id } });
         lic.estado = licencia_entity_1.LicenciaEstado.ACTIVA;
-        return this.repo.save(lic);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(lic.tenant_id);
+        return guardada;
     }
     async update(id, data) {
         const { id: _id, created_at, updated_at, ...clean } = data;
         await this.repo.update(id, clean);
+        this.olvidarBloqueo();
         return this.repo.findOne({ where: { id } });
     }
     async remove(id) {
+        this.olvidarBloqueo();
         return this.repo.delete(id);
     }
     async hasFeature(tenantId, feature) {

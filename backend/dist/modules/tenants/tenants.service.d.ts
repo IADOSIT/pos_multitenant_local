@@ -1,9 +1,12 @@
 import { Repository, DataSource } from 'typeorm';
 import { Tenant } from './tenant.entity';
+import { LicenciasService } from '../licencias/licencias.service';
 export declare class TenantsService {
     private repo;
     private dataSource;
-    constructor(repo: Repository<Tenant>, dataSource: DataSource);
+    private licencias;
+    private readonly logger;
+    constructor(repo: Repository<Tenant>, dataSource: DataSource, licencias: LicenciasService);
     findAll(): Promise<Tenant[]>;
     findOne(id: number): Promise<Tenant | null>;
     create(data: Partial<Tenant>): Promise<Tenant>;

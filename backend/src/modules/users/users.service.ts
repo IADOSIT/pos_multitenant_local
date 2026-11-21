@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -7,14 +7,18 @@ import { Tenant } from '../tenants/tenant.entity';
 import { Empresa } from '../empresas/empresa.entity';
 import { Tienda } from '../tiendas/tienda.entity';
 import { CreateUserWizardDto } from './dto/create-user.dto';
+import { LicenciasService } from '../licencias/licencias.service';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger('UsersService');
+
   constructor(
     @InjectRepository(User) private usersRepo: Repository<User>,
     @InjectRepository(Tenant) private tenantsRepo: Repository<Tenant>,
     @InjectRepository(Empresa) private empresasRepo: Repository<Empresa>,
     @InjectRepository(Tienda) private tiendasRepo: Repository<Tienda>,
+    private licencias: LicenciasService,
   ) {}
 
   async findAll(scope: any) {
@@ -57,6 +61,12 @@ export class UsersService {
         });
         const saved = await this.tenantsRepo.save(tenant);
         tenant_id = saved.id;
+        // Cliente nuevo: nace con 30 días de prueba y licencia exigida (si falla, el alta sigue).
+        try {
+          await this.licencias.crearParaClienteNuevo(saved.id);
+        } catch (e: any) {
+          this.logger.warn(`No se pudo crear la licencia del cliente ${saved.id}: ${e?.message || e}`);
+        }
       }
 
       if (dto.nueva_empresa && tenant_id) {

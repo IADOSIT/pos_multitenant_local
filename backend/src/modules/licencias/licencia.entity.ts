@@ -67,6 +67,12 @@ export class Licencia {
   @Column({ default: false })
   permanente: boolean;
 
+  // Solo las licencias marcadas aquí frenan las operaciones de escritura al vencer o suspenderse.
+  // Las filas que ya existían quedan en false: los clientes anteriores siguen operando igual.
+  // Se marca sola al dar de alta un cliente nuevo y el superadmin la puede cambiar.
+  @Column({ default: false })
+  obligatoria: boolean;
+
   @Column({ default: false })
   machine_locked: boolean;
 

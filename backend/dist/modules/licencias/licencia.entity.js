@@ -98,6 +98,10 @@ __decorate([
 __decorate([
     (0, typeorm_1.Column)({ default: false }),
     __metadata("design:type", Boolean)
+], Licencia.prototype, "obligatoria", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ default: false }),
+    __metadata("design:type", Boolean)
 ], Licencia.prototype, "machine_locked", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text', nullable: true }),

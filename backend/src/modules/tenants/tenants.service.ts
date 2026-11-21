@@ -1,13 +1,17 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Tenant } from './tenant.entity';
+import { LicenciasService } from '../licencias/licencias.service';
 
 @Injectable()
 export class TenantsService {
+  private readonly logger = new Logger('TenantsService');
+
   constructor(
     @InjectRepository(Tenant) private repo: Repository<Tenant>,
     private dataSource: DataSource,
+    private licencias: LicenciasService,
   ) {}
 
   findAll() {
@@ -22,7 +26,15 @@ export class TenantsService {
     const slug = data.nombre!.toLowerCase().replace(/\s+/g, '-');
     const exists = await this.repo.findOne({ where: { slug } });
     if (exists) throw new BadRequestException('Ya existe un tenant con ese nombre');
-    return this.repo.save(this.repo.create({ ...data, slug }));
+    const tenant = await this.repo.save(this.repo.create({ ...data, slug }));
+    // Cliente nuevo: nace con 30 días de prueba y licencia exigida. Si algo falla aquí,
+    // el alta del cliente no se cae (el superadmin puede activarla después).
+    try {
+      await this.licencias.crearParaClienteNuevo(tenant.id);
+    } catch (e: any) {
+      this.logger.warn(`No se pudo crear la licencia del cliente ${tenant.id}: ${e?.message || e}`);
+    }
+    return tenant;
   }
 
   async update(id: number, data: Partial<Tenant>) {

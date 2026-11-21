@@ -27,6 +27,7 @@ export declare class Licencia {
     last_heartbeat: Date;
     notas: string;
     permanente: boolean;
+    obligatoria: boolean;
     machine_locked: boolean;
     machine_fingerprint: string;
     activation_token: string;

@@ -86,6 +86,12 @@ api.interceptors.response.use(
       localStorage.removeItem('pos_user');
       window.location.href = '/login';
     }
+    // Licencia vencida o suspendida (solo clientes con licencia exigida): avisa al
+    // banner para que recargue el estado y muestre cómo activarla.
+    const codigoLic = err.response?.data?.code;
+    if (err.response?.status === 403 && typeof codigoLic === 'string' && codigoLic.startsWith('LICENSE_')) {
+      window.dispatchEvent(new Event('licencia:bloqueada'));
+    }
     return Promise.reject(err);
   },
 );

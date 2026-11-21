@@ -17,10 +17,13 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const tenant_entity_1 = require("./tenant.entity");
+const licencias_service_1 = require("../licencias/licencias.service");
 let TenantsService = class TenantsService {
-    constructor(repo, dataSource) {
+    constructor(repo, dataSource, licencias) {
         this.repo = repo;
         this.dataSource = dataSource;
+        this.licencias = licencias;
+        this.logger = new common_1.Logger('TenantsService');
     }
     findAll() {
         return this.repo.find({ order: { nombre: 'ASC' }, relations: ['empresas'] });
@@ -33,7 +36,14 @@ let TenantsService = class TenantsService {
         const exists = await this.repo.findOne({ where: { slug } });
         if (exists)
             throw new common_1.BadRequestException('Ya existe un tenant con ese nombre');
-        return this.repo.save(this.repo.create({ ...data, slug }));
+        const tenant = await this.repo.save(this.repo.create({ ...data, slug }));
+        try {
+            await this.licencias.crearParaClienteNuevo(tenant.id);
+        }
+        catch (e) {
+            this.logger.warn(`No se pudo crear la licencia del cliente ${tenant.id}: ${e?.message || e}`);
+        }
+        return tenant;
     }
     async update(id, data) {
         const { id: _id, created_at, updated_at, empresas, ...clean } = data;
@@ -81,6 +91,7 @@ exports.TenantsService = TenantsService = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(tenant_entity_1.Tenant)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
-        typeorm_2.DataSource])
+        typeorm_2.DataSource,
+        licencias_service_1.LicenciasService])
 ], TenantsService);
 //# sourceMappingURL=tenants.service.js.map

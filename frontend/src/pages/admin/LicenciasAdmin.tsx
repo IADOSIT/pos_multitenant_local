@@ -50,7 +50,8 @@ function GenerarLinkModal({
   lic,
   tenants,
   onClose,
-}: { lic: any; tenants: any[]; onClose: () => void }) {
+  onSaved,
+}: { lic: any; tenants: any[]; onClose: () => void; onSaved: () => void }) {
   const tenantNombre = tenants.find(t => t.id === lic.tenant_id)?.nombre || `Tenant #${lic.tenant_id}`;
 
   const [form, setForm] = useState<GenForm>({
@@ -89,8 +90,27 @@ function GenerarLinkModal({
       setTokenUrl(url);
       setStep('url');
       toast.success('Enlace generado — válido 48 horas');
+      onSaved();
     } catch (e: any) {
       toast.error(e.response?.data?.message || 'Error generando enlace');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Clientes de la nube: se activa o renueva al momento, sin código ni enlace.
+  const handleActivarAhora = async () => {
+    setLoading(true);
+    try {
+      const { tenant_id: _t, ...datos } = form;
+      await licenciasApi.activarDirecto(lic.id, datos);
+      toast.success(form.meses === 0
+        ? 'Licencia activada sin vencimiento'
+        : `Licencia activada por ${form.meses} ${form.meses === 1 ? 'mes' : 'meses'}`);
+      onSaved();
+      onClose();
+    } catch (e: any) {
+      toast.error(e.response?.data?.message || 'No se pudo activar la licencia');
     } finally {
       setLoading(false);
     }
@@ -106,8 +126,8 @@ function GenerarLinkModal({
       <div className="card w-full max-w-lg space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="font-bold flex items-center gap-2">
-            <Link size={18} className="text-iados-primary" />
-            Generar Enlace de Activacion
+            <Key size={18} className="text-iados-primary" />
+            Activar o renovar licencia
           </h3>
           <button onClick={onClose} className="p-1 hover:bg-slate-700 rounded"><X size={18} /></button>
         </div>
@@ -159,11 +179,19 @@ function GenerarLinkModal({
                 La licencia quedará vinculada al primer equipo que active este enlace. No podrá usarse en otro equipo.
               </p>
             )}
-            <div className="flex justify-end gap-2">
+            <p className="text-xs text-slate-400 bg-slate-800/60 rounded p-2">
+              <strong className="text-green-400">Activar ahora</strong>: queda activa al momento (clientes en la nube). Si sigue vigente, los meses se suman a su fecha de fin.<br />
+              <strong className="text-blue-300">Generar enlace</strong>: para equipos con el sistema instalado; envíale al cliente el enlace o el código.
+            </p>
+            <div className="flex justify-end gap-2 flex-wrap">
               <button onClick={onClose} className="btn-secondary">Cancelar</button>
-              <button onClick={handleGenerar} disabled={loading} className="btn-primary flex items-center gap-2">
-                {loading ? <RefreshCw size={16} className="animate-spin" /> : <Link size={16} />}
-                Generar Enlace
+              <button onClick={handleGenerar} disabled={loading} className="btn-secondary flex items-center gap-2">
+                <Link size={16} />
+                Generar enlace
+              </button>
+              <button onClick={handleActivarAhora} disabled={loading} className="btn-success flex items-center gap-2">
+                {loading ? <RefreshCw size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+                Activar ahora
               </button>
             </div>
           </>
@@ -217,6 +245,7 @@ function EditModal({
     offline_allowed: lic.offline_allowed !== false,
     machine_locked: lic.machine_locked || false,
     permanente: lic.permanente || false,
+    obligatoria: !!lic.obligatoria,
     notas: lic.notas || '',
   });
   const [saving, setSaving] = useState(false);
@@ -294,6 +323,15 @@ function EditModal({
               if (e.target.checked) f('fecha_fin', '');
             }} />
             <span className="text-amber-400 font-medium">Licencia permanente (sin vencimiento)</span>
+          </label>
+          <label className="flex items-start gap-2 col-span-2">
+            <input type="checkbox" className="mt-1" checked={form.obligatoria} onChange={e => f('obligatoria', e.target.checked)} />
+            <span>
+              <span className="text-emerald-400 font-medium">Exigir licencia</span>
+              <span className="block text-xs text-slate-400">
+                Al vencer (pasada la gracia) o suspenderse, el cliente queda en solo consulta. Los clientes anteriores están sin exigir y operan igual que siempre.
+              </span>
+            </span>
           </label>
         </div>
 
@@ -408,15 +446,12 @@ export default function LicenciasAdmin() {
       <div className="bg-blue-900/20 border border-blue-700/40 rounded-xl p-3 flex gap-3">
         <Info size={18} className="text-blue-400 shrink-0 mt-0.5" />
         <div className="text-xs text-slate-300 space-y-1">
-          <p className="font-semibold text-blue-300">Flujo de activación (cliente con EXE instalado):</p>
-          <ol className="list-decimal list-inside space-y-0.5 text-slate-400">
-            <li>El cliente instala el EXE → se crea trial de 30 días con un código <span className="font-mono text-amber-300">INS-XXXXXXXX</span></li>
-            <li>El banner amarillo en su sistema muestra ese código de instalación</li>
-            <li>El cliente te envía el código → <strong className="text-white">búscalo abajo con el buscador</strong></li>
-            <li>Haz clic en <Link size={11} className="inline" /> <span className="text-blue-300">Generar Enlace</span> en su tarjeta → configura plan y meses</li>
-            <li>Copia el <strong className="text-white">Código de activación</strong> o el enlace y envíaselo al cliente</li>
-            <li>El cliente pega el código en el banner amarillo → licencia activada</li>
-          </ol>
+          <p className="font-semibold text-blue-300">Cómo activar a un cliente</p>
+          <ul className="list-disc list-inside space-y-0.5 text-slate-400">
+            <li><strong className="text-white">En la nube:</strong> al dar de alta al cliente se crea sola su prueba de 30 días. Para activarla o renovarla: <Key size={11} className="inline" /> <span className="text-blue-300">Activar o renovar</span> en su tarjeta → plan y meses → <span className="text-green-400">Activar ahora</span>.</li>
+            <li><strong className="text-white">Con el sistema instalado (EXE):</strong> el cliente te envía su código <span className="font-mono text-amber-300">INS-XXXXXXXX</span> → búscalo abajo → <span className="text-blue-300">Activar o renovar</span> → <span className="text-blue-300">Generar enlace</span> → envíale el enlace o el código.</li>
+            <li>Solo las licencias <span className="text-emerald-400">Exigida</span> frenan al cliente al vencer o suspenderse; los clientes anteriores siguen operando igual. El superadmin nunca necesita licencia.</li>
+          </ul>
         </div>
       </div>
 
@@ -543,6 +578,11 @@ export default function LicenciasAdmin() {
                 <span className="text-xs text-slate-400">ID:{lic.tenant_id}</span>
                 <span className={`text-xs px-2 py-0.5 rounded ${estadoColor(lic.estado)}`}>{lic.estado}</span>
                 <span className={`text-xs px-2 py-0.5 rounded ${planColor(lic.plan)}`}>{lic.plan}</span>
+                {lic.obligatoria ? (
+                  <span className="text-xs px-2 py-0.5 rounded bg-emerald-800" title="Al vencer o suspenderse, el cliente queda en solo consulta">Exigida</span>
+                ) : (
+                  <span className="text-xs px-2 py-0.5 rounded bg-slate-700 text-slate-300" title="Cliente anterior: opera aunque venza o se suspenda">Sin exigir</span>
+                )}
                 {lic.permanente && (
                   <span className="text-xs px-2 py-0.5 rounded bg-yellow-700 flex items-center gap-1">
                     <Infinity size={11} /> Permanente
@@ -559,9 +599,9 @@ export default function LicenciasAdmin() {
                 <button
                   onClick={() => setLinkLic(lic)}
                   className="p-2 hover:bg-blue-600/20 rounded-lg text-blue-400"
-                  title="Generar enlace de activacion"
+                  title="Activar o renovar"
                 >
-                  <Link size={16} />
+                  <Key size={16} />
                 </button>
                 <button
                   onClick={() => setEditLic(lic)}
@@ -659,7 +699,7 @@ export default function LicenciasAdmin() {
         <EditModal lic={editLic} onClose={() => setEditLic(null)} onSaved={load} />
       )}
       {linkLic && (
-        <GenerarLinkModal lic={linkLic} tenants={tenants} onClose={() => setLinkLic(null)} />
+        <GenerarLinkModal lic={linkLic} tenants={tenants} onClose={() => setLinkLic(null)} onSaved={load} />
       )}
     </div>
   );

@@ -12,12 +12,20 @@ export default function LicenciaBanner() {
   const [activando, setActivando] = useState(false);
 
   useEffect(() => {
-    if (user) loadEstado();
+    // El superadmin nunca depende de una licencia: ni se consulta ni se muestra nada.
+    if (!user || user.rol === 'superadmin') return;
+    loadEstado();
     // Heartbeat every 24h
     const interval = setInterval(() => {
       licenciasApi.heartbeat().catch(() => {});
     }, 24 * 60 * 60 * 1000);
-    return () => clearInterval(interval);
+    // El servidor rechazó una operación por licencia: recargar para mostrar el aviso.
+    const alBloquear = () => loadEstado();
+    window.addEventListener('licencia:bloqueada', alBloquear);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('licencia:bloqueada', alBloquear);
+    };
   }, [user]);
 
   const loadEstado = async () => {
@@ -57,9 +65,11 @@ export default function LicenciaBanner() {
       <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-4">
         <div className="bg-iados-surface border border-red-600 rounded-2xl p-6 max-w-md w-full text-center space-y-4">
           <XCircle size={48} className="mx-auto text-red-500" />
-          <h2 className="text-xl font-bold text-red-400">Licencia Expirada</h2>
+          <h2 className="text-xl font-bold text-red-400">{lic.suspendida ? 'Licencia suspendida' : 'Licencia Expirada'}</h2>
           <p className="text-slate-400 text-sm">
-            Tu licencia ha expirado y el periodo de gracia ha terminado. El sistema esta en modo solo lectura.
+            {lic.suspendida
+              ? 'Tu licencia está suspendida. El sistema está en modo solo lectura; contacta a tu proveedor.'
+              : 'Tu licencia ha expirado y el periodo de gracia ha terminado. El sistema esta en modo solo lectura.'}
           </p>
           <p className="text-xs text-slate-500">
             Código instalación: <span className="font-mono">{lic.codigo_instalacion}</span>
