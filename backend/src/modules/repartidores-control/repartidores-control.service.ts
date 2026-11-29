@@ -21,6 +21,31 @@ export function normalizarCodigo(c: any): string {
 const n = (v: any) => Number(v || 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
+/** Billetes y monedas que se cuentan al liquidar (pesos mexicanos). */
+export const DENOMINACIONES = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5];
+
+/**
+ * Valida el conteo { "500": 2, "100": 3, ... } y devuelve el total.
+ * null si no viene conteo (se usa el efectivo tecleado, como siempre).
+ */
+export function totalConteo(conteo: any): { total: number; limpio: Record<string, number> } | null {
+  if (!conteo || typeof conteo !== 'object' || Array.isArray(conteo)) return null;
+  const limpio: Record<string, number> = {};
+  let total = 0;
+  for (const [clave, valor] of Object.entries(conteo)) {
+    const d = Number(clave);
+    if (!DENOMINACIONES.includes(d)) throw new BadRequestException(`Denominación no válida: ${clave}`);
+    const piezas = Number(valor);
+    if (!Number.isInteger(piezas) || piezas < 0 || piezas > 100000) {
+      throw new BadRequestException(`Cantidad no válida de $${clave}`);
+    }
+    if (!piezas) continue;
+    limpio[String(d)] = piezas;
+    total += d * piezas;
+  }
+  return { total: r2(total), limpio };
+}
+
 /**
  * Control y Liquidacion de Repartidores.
  *
@@ -59,9 +84,16 @@ export class RepartidoresControlService {
   /** Estado del modulo para la tienda en contexto. Nunca truena. */
   async estado(scope: any) {
     const cp = await this.configTienda(scope).catch(() => null);
+    const modo = cp?.repartidores_modo_asignacion;
     return {
       habilitado: cp?.repartidores_control_enabled === true,
       preguntar: cp?.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
+      // al_cobrar: la cajera escanea el gafete al cobrar (como siempre) | despacho: la cajera solo
+      // cobra y en Despacho se escanea el ticket y el gafete | ambos: las dos formas.
+      modo_asignacion: modo === 'despacho' || modo === 'ambos' ? modo : 'al_cobrar',
+      codigo_ticket: cp?.repartidores_codigo_ticket === true,
+      hoja_ruta: cp?.repartidores_hoja_ruta === true,
+      conteo_billetes: cp?.repartidores_conteo_billetes === true,
     };
   }
 
@@ -213,10 +245,22 @@ export class RepartidoresControlService {
         [String(data.folio_offline), scope.tenant_id, scope.tienda_id],
       );
     } else if (data?.folio) {
+      // El lector manda el folio del código de barras del ticket (mayúsculas, sin espacios).
+      const folio = String(data.folio).trim().toUpperCase().replace(/\s+/g, '');
       [venta] = await this.dataSource.query(
         'SELECT * FROM ventas WHERE folio = ? AND tenant_id = ? AND tienda_id = ? ORDER BY id DESC LIMIT 1',
-        [String(data.folio).trim(), scope.tenant_id, scope.tienda_id],
+        [folio, scope.tenant_id, scope.tienda_id],
       );
+      if (!venta && data?.origen === 'despacho') {
+        // Mensaje claro si escanearon el ticket de otra sucursal (y no un 404 que se reintenta).
+        const [otra] = await this.dataSource.query(
+          `SELECT t.nombre FROM ventas v JOIN tiendas t ON t.id = v.tienda_id
+            WHERE v.folio = ? AND v.tenant_id = ? AND v.tienda_id <> ? ORDER BY v.id DESC LIMIT 1`,
+          [folio, scope.tenant_id, scope.tienda_id],
+        );
+        if (otra) throw new BadRequestException(`El ticket ${folio} es de la sucursal ${otra.nombre}, no de esta`);
+        throw new BadRequestException(`No encontré el ticket ${folio} en esta sucursal; revisa que se haya cobrado`);
+      }
     }
     // 404 = la venta aun no llega (cobrada sin internet): el POS reintenta despues.
     if (!venta) throw new NotFoundException('La venta todavía no está en el servidor');
@@ -272,16 +316,16 @@ export class RepartidoresControlService {
     if (vigente) {
       // Reintento de la misma lectura (o de la cola sin internet): no se duplica.
       if (vigente.repartidor_id === rep.id) {
-        return { asignacion: vigente, repartidor: { id: rep.id, nombre: rep.nombre }, resumen: await this.resumenPendiente(rep.id, scope), ya_estaba: true };
+        return { asignacion: vigente, repartidor: { id: rep.id, nombre: rep.nombre }, resumen: await this.resumenPendiente(rep.id, scope), ya_estaba: true, cliente_telefono: venta.cliente_telefono || null };
       }
       throw new ConflictException(
         `El pedido ${venta.folio} ya lo lleva ${vigente.repartidor_nombre}. Para cambiarlo usa "Reasignar" en Repartidores.`,
       );
     }
 
-    const origen = ['escaner', 'lista', 'sin_internet'].includes(data?.origen) ? data.origen : 'escaner';
+    const origen = ['escaner', 'lista', 'sin_internet', 'despacho'].includes(data?.origen) ? data.origen : 'escaner';
     const asignacion = await this.crearAsignacion(this.dataSource.manager, venta, rep, origen, scope);
-    return { asignacion, repartidor: { id: rep.id, nombre: rep.nombre }, resumen: await this.resumenPendiente(rep.id, scope) };
+    return { asignacion, repartidor: { id: rep.id, nombre: rep.nombre }, resumen: await this.resumenPendiente(rep.id, scope), cliente_telefono: venta.cliente_telefono || null };
   }
 
   private async asignacionPendiente(manager: any, id: number, scope: any): Promise<RepartidorAsignacion> {
@@ -427,7 +471,9 @@ export class RepartidoresControlService {
     const rep = await this.repartidorDeEmpresa(data?.repartidor_id, scope);
     const ids: number[] = Array.from(new Set<number>((data?.asignacion_ids || []).map((x: any) => Number(x)).filter((x: number) => x > 0)));
     if (!ids.length) throw new BadRequestException('Selecciona al menos un pedido para liquidar');
-    const recibido = r2(n(data?.efectivo_recibido));
+    // Con conteo de billetes, lo recibido es la suma del conteo (no lo que se teclee).
+    const conteo = totalConteo(data?.conteo);
+    const recibido = conteo ? conteo.total : r2(n(data?.efectivo_recibido));
     if (!Number.isFinite(recibido) || recibido < 0) throw new BadRequestException('El efectivo recibido no es válido');
     const notas = String(data?.notas || '').trim().slice(0, 255) || null;
 
@@ -471,6 +517,7 @@ export class RepartidoresControlService {
         efectivo_esperado: esperado,
         efectivo_recibido: recibido,
         diferencia: r2(recibido - esperado),
+        conteo_json: conteo ? JSON.stringify(conteo.limpio) : null,
         notas,
         usuario_id: scope.id ?? null,
         usuario_nombre: scope.nombre ?? null,
@@ -501,8 +548,11 @@ export class RepartidoresControlService {
       [liq.id, scope.tenant_id],
     );
     const [tienda] = await manager.query('SELECT nombre FROM tiendas WHERE id = ?', [liq.tienda_id]);
+    let conteo: Record<string, number> | null = null;
+    try { conteo = liq.conteo_json ? JSON.parse(liq.conteo_json) : null; } catch { conteo = null; }
     return {
       ...liq,
+      conteo,
       total_vendido: n(liq.total_vendido),
       efectivo_esperado: n(liq.efectivo_esperado),
       efectivo_recibido: n(liq.efectivo_recibido),

@@ -1,0 +1,27 @@
+const M=["212222","222122","222221","121223","121322","131222","122213","122312","132212","221213","221312","231212","112232","122132","122231","113222","123122","123221","223211","221132","221231","213212","223112","312131","311222","321122","321221","312212","322112","322211","212123","212321","232121","111323","131123","131321","112313","132113","132311","211313","231113","231311","112133","112331","132131","113123","113321","133121","313121","211331","231131","213113","213311","213131","311123","311321","331121","312113","312311","332111","314111","221411","431111","111224","111422","121124","121421","141122","141221","112214","112412","122114","122411","142112","142211","241211","221114","413111","241112","134111","111242","121142","121241","114212","124112","124211","411212","421112","421211","212141","214121","412121","111143","111341","131141","114113","114311","411113","411311","113141","114131","311141","411131","211412","211214","211232","2331112"];function v(t){return String(t||"").replace(/[^\x20-\x7e]/g,"").trim().slice(0,40)}function E(t){const e=v(t);if(!e)return[];const o=[104];for(const s of e)o.push(s.charCodeAt(0)-32);let r=104;for(let s=1;s<o.length;s++)r+=o[s]*s;o.push(r%103,106);const a=[];for(const s of o)for(const i of M[s])a.push(Number(i));return a}function S(t,e=12){const o=E(t);if(!o.length)return"";const r=10,a=o.reduce((h,n)=>h+n,0)+r*2;let s=r,i="";return o.forEach((h,n)=>{n%2===0&&(i+=`<rect x="${s}" y="0" width="${h}" height="40"/>`),s+=h}),`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${a} 40" preserveAspectRatio="none" style="display:block;width:100%;max-width:${Math.min(a*.5,70)}mm;height:${e}mm;margin:0 auto;" shape-rendering="crispEdges" fill="#000">${i}</svg>`}function I(t){const e=v(t);if(!e)return[];const o=Array.from(`{B${e}`).map(r=>r.charCodeAt(0));return[27,97,1,29,104,80,29,119,2,29,72,2,29,107,73,o.length,...o,10,27,97,0]}const O=27,R=29,B="ru.a402d.rawbtprinter";function N(t,e={}){const o=Math.max(1,Math.min(e.copias||1,5)),r=e.cortar!==!1,a=new TextEncoder,s=[O,64];for(let i=0;i<o;i++)s.push(...Array.from(a.encode(t))),e.codigoBarras&&s.push(10,...I(e.codigoBarras)),s.push(10,10,10,10),r&&s.push(R,86,1);return new Uint8Array(s)}function P(t){let e="";for(let o=0;o<t.length;o++)e+=String.fromCharCode(t[o]);return btoa(e)}function z(t,e={}){const o=N(t,e),r=P(o);window.location.href=`intent:base64,${r}#Intent;scheme=rawbt;package=${B};end;`}function k(t,e=80,o="Consolas",r=11,a,s="centro",i=1,h="navegador",n){var _;if(h==="rawbt"){z(t,{copias:i,codigoBarras:n});return}const l=document.createElement("iframe");l.style.cssText="position:fixed;top:-10000px;left:-10000px;width:0;height:0;",document.body.appendChild(l);const c=e===58?"58mm":"80mm",u=o||"Consolas",g=r||11,y=s==="izquierda"?"left":"center",p=t.replace(/</g,"&lt;").replace(/>/g,"&gt;"),$=a?`<div style="text-align:${y};margin-bottom:4px;">
+        <img src="${a}" style="max-height:30mm;max-width:100%;object-fit:contain;" />
+       </div>`:"",b=Math.max(1,Math.min(i||1,5)),x=n?S(n):"",A=x?`<div style="margin-top:2mm;text-align:center;">${x}<div style="font-size:9pt;letter-spacing:1px;">${n.replace(/</g,"&lt;")}</div></div>`:"";let w="";for(let m=0;m<b;m++)w+=`${$}<pre>${p}</pre>${A}`,m<b-1&&(w+='<div style="border-top:1px dashed #999;margin:4mm 0;"></div>');const T=`<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @page { size: ${c} auto; margin: 0; }
+  body {
+    margin: 0;
+    padding: 2mm;
+    font-family: '${u}', monospace;
+    font-size: ${g}pt;
+    line-height: 1.3;
+    width: ${c};
+  }
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: inherit;
+    font-size: inherit;
+  }
+</style>
+</head>
+<body>${w}</body>
+</html>`,f=l.contentDocument||((_=l.contentWindow)==null?void 0:_.document);if(!f){document.body.removeChild(l);return}f.open(),f.write(T),f.close();let C=!1;const d=()=>{var m;C||(C=!0,(m=l.contentWindow)==null||m.print(),setTimeout(()=>{try{document.body.removeChild(l)}catch{}},2e3))};if(a){const m=f.querySelector("img");m?(m.onload=()=>setTimeout(d,100),m.onerror=()=>setTimeout(d,100),setTimeout(d,1500)):setTimeout(d,250)}else setTimeout(d,250)}function D(t,e){const o=e.comanda_ancho||80,r=o===58?32:42,a=(e.comanda_header||"ORDEN").toUpperCase(),s=c=>{const u=Math.max(0,Math.floor((r-c.length)/2));return" ".repeat(u)+c},i="=".repeat(r),h="-".repeat(r),n=[];n.push(i),n.push(s(a));const l=new Date().toLocaleString("es-MX",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit",year:"2-digit"});n.push(s(l)),n.push(i),t.mesa&&n.push(`Mesa: ${t.mesa}`),t.usuario_nombre&&n.push(`Mesero: ${t.usuario_nombre}`),t.tipo_servicio==="para_llevar"&&n.push("*** PARA LLEVAR ***"),t.folio&&n.push(`Folio: ${t.folio}`),e.comanda_mostrar_cliente===!0&&(t.cliente_nombre&&n.push(`Cliente: ${t.cliente_nombre}`),t.cliente_telefono&&n.push(`Tel: ${t.cliente_telefono}`),t.cliente_direccion&&n.push(`Dir: ${t.cliente_direccion}`)),n.push(h);for(const c of t.items){const u=String(c.cantidad).padStart(2),g=e.comanda_mostrar_precio&&c.precio!=null,y=g?r-10:r-4,p=(c.nombre||"").substring(0,y);if(g){const $=`$${((c.precio??0)*c.cantidad).toFixed(0)}`,b=Math.max(1,r-u.length-1-p.length-$.length);n.push(`${u} ${p}${" ".repeat(b)}${$}`)}else n.push(`${u} ${p}`);c.notas&&n.push(`   > ${c.notas}`)}n.push(i),t.notas&&n.push(`NOTAS: ${t.notas}`),k(n.join(`
+`),o,e.fuente_familia||"Consolas",e.fuente_tamano||11,null,"centro",e.comanda_copias||1,e.modo_impresion||"navegador")}export{D as a,k as p};

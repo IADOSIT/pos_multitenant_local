@@ -414,18 +414,75 @@ export const repartidoresCtlApi = {
   crearRepartidor: (data: { nombre: string; telefono?: string }) => api.post('/repartidores-control/repartidores', data),
   actualizarRepartidor: (id: number, data: any) => api.put(`/repartidores-control/repartidores/${id}`, data),
   regenerarCodigo: (id: number) => api.post(`/repartidores-control/repartidores/${id}/regenerar-codigo`),
-  asignar: (data: { codigo?: string; repartidor_id?: number; venta_id?: number; folio_offline?: string; origen?: string }) =>
+  asignar: (data: { codigo?: string; repartidor_id?: number; venta_id?: number; folio?: string; folio_offline?: string; origen?: string }) =>
     api.post('/repartidores-control/asignar', data),
   reasignar: (id: number, data: { codigo?: string; repartidor_id?: number; motivo?: string }) =>
     api.post(`/repartidores-control/asignaciones/${id}/reasignar`, data),
   quitar: (id: number, motivo: string) => api.post(`/repartidores-control/asignaciones/${id}/quitar`, { motivo }),
   tablero: () => api.get('/repartidores-control/tablero'),
   pendientes: (repartidorId: number) => api.get(`/repartidores-control/repartidores/${repartidorId}/pendientes`),
-  liquidar: (data: { repartidor_id: number; asignacion_ids: number[]; efectivo_recibido: number; notas?: string }) =>
+  // Con `conteo` ({ "500": 2, "100": 3 }) el servidor calcula lo recibido sumando billetes y monedas.
+  liquidar: (data: { repartidor_id: number; asignacion_ids: number[]; efectivo_recibido?: number; conteo?: Record<string, number>; notas?: string }) =>
     api.post('/repartidores-control/liquidar', data),
   liquidaciones: (params?: any) => api.get('/repartidores-control/liquidaciones', { params }),
   liquidacion: (id: number) => api.get(`/repartidores-control/liquidaciones/${id}`),
   historial: (params?: any) => api.get('/repartidores-control/historial', { params }),
+};
+
+// Servicios, kits, sesiones y saldos de clientes (banderas de empresa que enciende el superadmin)
+export const serviciosApi = {
+  estado: () => api.get('/servicios/estado'),
+  // Plantillas por giro (solo superadmin) y primeros pasos del administrador
+  plantillas: (empresa_id?: number) => api.get('/servicios/plantillas', { params: empresa_id ? { empresa_id } : {} }),
+  aplicarPlantilla: (data: { empresa_id: number; clave: string | null; tienda_ids?: number[] }) => api.post('/servicios/plantillas/aplicar', data),
+  primerosPasos: () => api.get('/servicios/primeros-pasos'),
+  catalogo: () => api.get('/servicios/catalogo'),
+  producto: (id: number) => api.get(`/servicios/productos/${id}`),
+  guardarProducto: (id: number, data: any) => api.put(`/servicios/productos/${id}`, data),
+  guardarComponentes: (id: number, data: any) => api.put(`/servicios/productos/${id}/componentes`, data),
+  empleadas: () => api.get('/servicios/empleadas'),
+  buscarClientes: (q: string) => api.get('/servicios/clientes', { params: { q } }),
+  crearCliente: (data: any) => api.post('/servicios/clientes', data),
+  ficha: (id: number) => api.get(`/servicios/clientes/${id}`),
+  actualizarCliente: (id: number, data: any) => api.put(`/servicios/clientes/${id}`, data),
+  abonar: (id: number, data: any) => api.post(`/servicios/clientes/${id}/abonos`, data),
+  ajustarSaldo: (id: number, data: any) => api.post(`/servicios/clientes/${id}/ajustes`, data),
+  cancelarPaquete: (id: number) => api.put(`/servicios/paquetes/${id}/cancelar`),
+  atenciones: (params: { desde?: string; hasta?: string; empleado_id?: number }) =>
+    api.get('/servicios/reportes/atenciones', { params }),
+};
+
+// Comisiones de empleadas y repartidores (bandera de empresa `comisiones_enabled`)
+export const comisionesApi = {
+  reglas: () => api.get('/comisiones/reglas'),
+  crearRegla: (data: any) => api.post('/comisiones/reglas', data),
+  actualizarRegla: (id: number, data: any) => api.put(`/comisiones/reglas/${id}`, data),
+  eliminarRegla: (id: number) => api.delete(`/comisiones/reglas/${id}`),
+  simular: (data: any) => api.post('/comisiones/simular', data),
+  avance: (tipo: 'empleado' | 'repartidor', id: number) => api.get(`/comisiones/avance/${tipo}/${id}`),
+  liquidaciones: (periodo?: string) => api.get('/comisiones/liquidaciones', { params: { periodo } }),
+  calcular: (data: any) => api.post('/comisiones/liquidaciones/calcular', data),
+  liquidacion: (id: number) => api.get(`/comisiones/liquidaciones/${id}`),
+  ajuste: (id: number, data: any) => api.post(`/comisiones/liquidaciones/${id}/ajustes`, data),
+  cerrar: (id: number) => api.put(`/comisiones/liquidaciones/${id}/cerrar`),
+  reabrir: (id: number) => api.put(`/comisiones/liquidaciones/${id}/reabrir`),
+  pagar: (id: number, data?: any) => api.put(`/comisiones/liquidaciones/${id}/pagar`, data || {}),
+};
+
+// Tienda en linea WooCommerce (bandera de empresa `woocommerce_enabled`)
+export const woocommerceApi = {
+  estado: () => api.get('/woocommerce/estado'),
+  guardarConfig: (data: any) => api.put('/woocommerce/config', data),
+  secretoWebhook: () => api.get('/woocommerce/webhook-secreto'),
+  probar: () => api.post('/woocommerce/probar'),
+  emparejar: () => api.post('/woocommerce/emparejar'),
+  parejas: () => api.get('/woocommerce/parejas'),
+  buscar: (q: string) => api.get('/woocommerce/buscar', { params: { q } }),
+  emparejarManual: (data: any) => api.post('/woocommerce/parejas', data),
+  quitarPareja: (productoId: number) => api.delete(`/woocommerce/parejas/${productoId}`),
+  sincronizar: (forzar = false) => api.post('/woocommerce/sincronizar', { forzar }),
+  traerPedidos: () => api.post('/woocommerce/pedidos/traer'),
+  reintentar: (id: number) => api.post(`/woocommerce/pedidos/${id}/reintentar`),
 };
 
 // Bascula de autoservicio (frutas y verduras)

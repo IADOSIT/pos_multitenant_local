@@ -11,6 +11,10 @@ export default {
           dark: 'rgb(var(--c-dark) / <alpha-value>)',
           surface: 'rgb(var(--c-surface) / <alpha-value>)',
           card: 'rgb(var(--c-card) / <alpha-value>)',
+          // Semanticos: siguen al tema (oscuro/claro) y a la paleta. Lo nuevo se pinta con estos.
+          text: 'rgb(var(--c-text) / <alpha-value>)',
+          sub: 'rgb(var(--c-text-sub) / <alpha-value>)',
+          border: 'rgb(var(--c-border) / <alpha-value>)',
         },
       },
       fontFamily: {

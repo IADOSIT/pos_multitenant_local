@@ -16,6 +16,7 @@ import { formatMonto, MonedaConfig } from '../../utils/moneda';
 import { Producto, Categoria } from '../../types';
 import toast from 'react-hot-toast';
 import CartPanel from '../../components/pos/CartPanel';
+import { useAgregarServicio } from '../../components/pos/ServiciosPOS';
 import PayModal from '../../components/pos/PayModal';
 import EstadoOffline from '../../components/pos/EstadoOffline';
 import BotonAsistente from '../../components/asistente/BotonAsistente';
@@ -486,6 +487,9 @@ export default function POSPage() {
     return true;
   });
 
+  // Servicios (solo empresas con el modulo): quien atiende y paquetes de sesiones.
+  const agregarServicio = useAgregarServicio();
+
   const handleProductClick = (producto: Producto) => {
     // Pieza sin precio de lista: el cajero captura el precio acordado antes de que
     // entre al carrito, para que nunca se venda en $0.
@@ -501,6 +505,7 @@ export default function POSPage() {
       setPesoModal({ producto });
       return;
     }
+    if (agregarServicio.interceptar(producto)) return;
     addToCart(producto);
     toast.success(`${producto.nombre} agregado`, { duration: 800 });
   };
@@ -522,6 +527,7 @@ export default function POSPage() {
       setPesoModal({ producto });
       return;
     }
+    if (agregarServicio.interceptar(producto)) return;
     setQtyModal({ producto, qty: 1 });
   };
 
@@ -1104,6 +1110,8 @@ export default function POSPage() {
       )}
 
       {/* Modal de pesaje (producto por kg, bascula integrada al POS) */}
+      {agregarServicio.modales}
+
       {pesoModal && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4" onClick={() => setPesoModal(null)}>
           <div className="card w-full max-w-sm" onClick={(e) => e.stopPropagation()}>

@@ -11,6 +11,7 @@ export declare class CajaService {
     abrir(data: any, scope: any): Promise<Caja>;
     cerrar(id: number, data: any, scope: any): Promise<Caja>;
     movimiento(cajaId: number, data: any, scope: any): Promise<MovimientoCaja>;
+    private totalSaldoClientes;
     corteX(id: number): Promise<{
         caja: Caja;
         resumen: {
@@ -19,6 +20,7 @@ export declare class CajaService {
             total_efectivo: number;
             total_tarjeta: number;
             total_transferencia: number;
+            total_saldo_clientes: number;
             total_entradas: number;
             total_salidas: number;
             esperado_en_caja: number;
@@ -34,6 +36,7 @@ export declare class CajaService {
             total_efectivo: number;
             total_tarjeta: number;
             total_transferencia: number;
+            total_saldo_clientes: number;
             total_entradas: number;
             total_salidas: number;
             fondo_apertura: number;

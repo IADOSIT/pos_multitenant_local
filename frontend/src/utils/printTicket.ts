@@ -1,4 +1,5 @@
 import { printViaRawBT } from './escpos';
+import { svgCode128 } from './code128';
 
 export function printTicket(
   rawText: string,
@@ -9,9 +10,11 @@ export function printTicket(
   logoPosition: string = 'centro',
   copias: number = 1,
   modoImpresion: string = 'navegador',
+  // Folio a imprimir como codigo de barras al pie (solo si la tienda usa Despacho).
+  codigoBarras?: string | null,
 ): void {
   if (modoImpresion === 'rawbt') {
-    printViaRawBT(rawText, { copias });
+    printViaRawBT(rawText, { copias, codigoBarras });
     return;
   }
 
@@ -33,9 +36,13 @@ export function printTicket(
 
   // Build body: repeat content for each copy
   const copies = Math.max(1, Math.min(copias || 1, 5));
+  const barrasHtml = codigoBarras ? svgCode128(codigoBarras) : '';
+  const barras = barrasHtml
+    ? `<div style="margin-top:2mm;text-align:center;">${barrasHtml}<div style="font-size:9pt;letter-spacing:1px;">${codigoBarras!.replace(/</g, '&lt;')}</div></div>`
+    : '';
   let bodyContent = '';
   for (let i = 0; i < copies; i++) {
-    bodyContent += `${logoHtml}<pre>${safeText}</pre>`;
+    bodyContent += `${logoHtml}<pre>${safeText}</pre>${barras}`;
     if (i < copies - 1) {
       // Thin separator between copies (works on thermal printers)
       bodyContent += '<div style="border-top:1px dashed #999;margin:4mm 0;"></div>';

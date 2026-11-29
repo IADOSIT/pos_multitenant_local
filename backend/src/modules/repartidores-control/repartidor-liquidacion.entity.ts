@@ -53,6 +53,10 @@ export class RepartidorLiquidacion {
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   diferencia: number;
 
+  // Conteo de billetes y monedas { "500": 2, "100": 3 } (solo si la tienda lo usa).
+  @Column({ type: 'text', nullable: true })
+  conteo_json: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   notas: string | null;
 

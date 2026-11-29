@@ -3,9 +3,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Tienda } from './tienda.entity';
 import { UserRole } from '../users/user.entity';
+import { CONFIG_POS_SOLO_SUPERADMIN } from '../../common/utils/banderas.util';
 
-// Llaves de config_pos reservadas al superadmin (Control de Repartidores).
-const SOLO_SUPERADMIN_CONFIG_POS = ['repartidores_control_enabled', 'repartidores_preguntar'];
+// Llaves de config_pos reservadas al superadmin (Control de Repartidores y demás interruptores).
+const SOLO_SUPERADMIN_CONFIG_POS = CONFIG_POS_SOLO_SUPERADMIN;
 
 @Injectable()
 export class TiendasService {

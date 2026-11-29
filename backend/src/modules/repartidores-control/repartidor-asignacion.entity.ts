@@ -75,7 +75,7 @@ export class RepartidorAsignacion {
   @Column({ type: 'varchar', length: 20, default: 'pendiente' })
   estado: string;
 
-  // escaner | lista | sin_internet | reasignacion
+  // escaner | lista | sin_internet | reasignacion | despacho
   @Column({ type: 'varchar', length: 20, default: 'escaner' })
   origen: string;
 

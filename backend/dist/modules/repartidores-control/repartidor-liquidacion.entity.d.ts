@@ -12,6 +12,7 @@ export declare class RepartidorLiquidacion {
     efectivo_esperado: number;
     efectivo_recibido: number;
     diferencia: number;
+    conteo_json: string | null;
     notas: string | null;
     usuario_id: number | null;
     usuario_nombre: string | null;

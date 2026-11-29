@@ -3,8 +3,10 @@ import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
 import {
   Bike, RefreshCw, ArrowLeft, Printer, Plus, Save, Power, KeyRound, QrCode, History, LayoutGrid,
-  AlertTriangle, CheckCircle2, Repeat, Trash2, X,
+  AlertTriangle, CheckCircle2, Repeat, Trash2, X, ScanLine,
 } from 'lucide-react';
+import Despacho from './Despacho';
+import ConteoBilletes, { Conteo, totalDeConteo, conteoParaEnviar } from './ConteoBilletes';
 import { repartidoresCtlApi } from '../../api/endpoints';
 import { useAuthStore } from '../../store/auth.store';
 import { usePageHeader } from '../../store/pageHeader.store';
@@ -12,7 +14,7 @@ import { printTicket } from '../../utils/printTicket';
 import { configTicketCache } from '../../utils/ticketOffline';
 import { money } from '../../utils/money';
 
-type Tab = 'tablero' | 'historial' | 'catalogo';
+type Tab = 'despacho' | 'tablero' | 'historial' | 'catalogo';
 
 interface FilaTablero {
   id: number; nombre: string; telefono: string | null; activo: boolean;
@@ -123,12 +125,18 @@ export default function RepartidoresPage() {
   const puedeCatalogo = ['superadmin', 'admin', 'manager'].includes(user?.rol || '');
 
   const [habilitado, setHabilitado] = useState<boolean | null>(null);
+  const [opciones, setOpciones] = useState({ despacho: false, hojaRuta: false, conteo: false });
   const [tab, setTab] = useState<Tab>('tablero');
   const [detalleId, setDetalleId] = useState<number | null>(null);
 
   useEffect(() => {
     repartidoresCtlApi.estado()
-      .then(({ data }) => setHabilitado(!!data?.habilitado))
+      .then(({ data }) => {
+        const despacho = data?.modo_asignacion === 'despacho' || data?.modo_asignacion === 'ambos';
+        setOpciones({ despacho, hojaRuta: data?.hoja_ruta === true, conteo: data?.conteo_billetes === true });
+        if (despacho) setTab('despacho');
+        setHabilitado(!!data?.habilitado);
+      })
       .catch(() => setHabilitado(false));
   }, []);
 
@@ -153,6 +161,7 @@ export default function RepartidoresPage() {
       {detalleId == null && (
         <div className="flex flex-wrap gap-2">
           {([
+            ...(opciones.despacho ? [['despacho', 'Despacho', ScanLine]] : []),
             ['tablero', 'Tablero', LayoutGrid],
             ['historial', 'Historial', History],
             ['catalogo', 'Repartidores y QR', QrCode],
@@ -171,12 +180,14 @@ export default function RepartidoresPage() {
       )}
 
       {detalleId != null
-        ? <DetalleRepartidor id={detalleId} onVolver={() => setDetalleId(null)} />
-        : tab === 'tablero'
-          ? <Tablero onAbrir={setDetalleId} irACatalogo={() => setTab('catalogo')} />
-          : tab === 'historial'
-            ? <Historial />
-            : <Catalogo puedeEditar={puedeCatalogo} empresa={user?.empresa_nombre || ''} />}
+        ? <DetalleRepartidor id={detalleId} conConteo={opciones.conteo} onVolver={() => setDetalleId(null)} />
+        : tab === 'despacho'
+          ? <Despacho hojaRuta={opciones.hojaRuta} onLiquidar={setDetalleId} />
+          : tab === 'tablero'
+            ? <Tablero onAbrir={setDetalleId} irACatalogo={() => setTab('catalogo')} />
+            : tab === 'historial'
+              ? <Historial />
+              : <Catalogo puedeEditar={puedeCatalogo} empresa={user?.empresa_nombre || ''} />}
     </div>
   );
 }
@@ -281,7 +292,8 @@ function Tablero({ onAbrir, irACatalogo }: { onAbrir: (id: number) => void; irAC
 }
 
 // ════════════════════════ Detalle + liquidacion ════════════════════════
-function DetalleRepartidor({ id, onVolver }: { id: number; onVolver: () => void }) {
+function DetalleRepartidor({ id, conConteo, onVolver }: { id: number; conConteo: boolean; onVolver: () => void }) {
+  const [conteo, setConteo] = useState<Conteo>({});
   const [info, setInfo] = useState<{ repartidor: any; pedidos: any[] } | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [recibido, setRecibido] = useState('');
@@ -312,8 +324,12 @@ function DetalleRepartidor({ id, onVolver }: { id: number; onVolver: () => void 
   // El recibido se propone igual al esperado mientras el cajero no lo cambie.
   useEffect(() => { if (!recibidoTocado) setRecibido(esperado.toFixed(2)); }, [esperado, recibidoTocado]);
 
-  const recibidoNum = Number(recibido);
-  const recibidoValido = recibido.trim() !== '' && Number.isFinite(recibidoNum) && recibidoNum >= 0;
+  // Contando billetes, lo recibido es la suma del conteo (el servidor vuelve a sumarlo).
+  const totalContado = totalDeConteo(conteo);
+  const recibidoNum = conConteo ? totalContado : Number(recibido);
+  const recibidoValido = conConteo
+    ? totalContado > 0 || esperado === 0
+    : recibido.trim() !== '' && Number.isFinite(recibidoNum) && recibidoNum >= 0;
   const diferencia = recibidoValido ? Math.round((recibidoNum - esperado) * 100) / 100 : 0;
   const total = info?.pedidos.length || 0;
   const esParcial = seleccionados.length > 0 && seleccionados.length < total;
@@ -332,11 +348,13 @@ function DetalleRepartidor({ id, onVolver }: { id: number; onVolver: () => void 
         repartidor_id: info.repartidor.id,
         asignacion_ids: seleccionados.map((p) => p.id),
         efectivo_recibido: recibidoNum,
+        ...(conConteo ? { conteo: conteoParaEnviar(conteo) } : {}),
         notas: notas.trim() || undefined,
       });
       setResultado(data);
       setConfirmando(false);
       setNotas('');
+      setConteo({});
       toast.success(`Liquidación #${data.id} registrada`);
       try { imprimirLiquidacion(data); } catch { /* sin impresora: queda la reimpresion */ }
     } catch (e: any) {
@@ -455,6 +473,19 @@ function DetalleRepartidor({ id, onVolver }: { id: number; onVolver: () => void 
               <p className="text-xl font-bold tabular-nums text-amber-300">${money(esperado)}</p>
               <p className="text-xs text-slate-500">pagado en efectivo menos el cambio</p>
             </div>
+            {conConteo ? (
+              <div>
+                <p className="text-xs text-slate-500">Contado</p>
+                <p className="text-xl font-bold tabular-nums">${money(totalContado)}</p>
+                {recibidoValido && Math.abs(diferencia) >= 0.005 && (
+                  <p className={`text-sm font-semibold ${diferencia < 0 ? 'text-red-400' : 'text-sky-300'}`}>
+                    {diferencia < 0 ? 'Faltan' : 'Sobran'} ${money(Math.abs(diferencia))}
+                  </p>
+                )}
+                {recibidoValido && Math.abs(diferencia) < 0.005 && <p className="text-sm text-emerald-400">Cuadra exacto</p>}
+                {!recibidoValido && <p className="text-sm text-slate-400">Cuenta abajo lo que entrega</p>}
+              </div>
+            ) : (
             <div>
               <label className="text-xs text-slate-500" htmlFor="rep-recibido">Efectivo que entrega</label>
               <input
@@ -474,7 +505,9 @@ function DetalleRepartidor({ id, onVolver }: { id: number; onVolver: () => void 
               )}
               {recibidoValido && Math.abs(diferencia) < 0.005 && <p className="text-sm text-emerald-400">Cuadra exacto</p>}
             </div>
+            )}
           </div>
+          {conConteo && <ConteoBilletes conteo={conteo} onCambio={setConteo} />}
           <input
             value={notas}
             onChange={(e) => setNotas(e.target.value)}

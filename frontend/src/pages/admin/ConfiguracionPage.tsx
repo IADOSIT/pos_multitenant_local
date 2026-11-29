@@ -62,6 +62,8 @@ const DEFAULT_CAMPOS: Record<CampoKey, CampoFormularioConfig> = {
 
 import { usePageHeader } from '../../store/pageHeader.store';
 import TarjetaAsistenteIa from '../../components/asistente/TarjetaAsistenteIa';
+import FuncionesEmpresa from '../../components/config/FuncionesEmpresa';
+import { Interruptor } from '../../components/ui/kit';
 
 // ── Presets de tipo de negocio (Punto 1 posv2) ──────────────────────────────
 // Fijos en frontend (sin tabla nueva): cada preset es un parche sobre config_pos
@@ -252,6 +254,10 @@ export default function ConfiguracionPage() {
     caja_ocultar_ui: false,
     repartidores_control_enabled: false,
     repartidores_preguntar: 'todas',
+    repartidores_modo_asignacion: 'al_cobrar',
+    repartidores_codigo_ticket: false,
+    repartidores_hoja_ruta: false,
+    repartidores_conteo_billetes: false,
     dashboard_ventas_enabled: true,
     dashboard_selforder_enabled: true,
     dashboard_categorias_enabled: false,
@@ -516,6 +522,10 @@ export default function ConfiguracionPage() {
       caja_ocultar_ui: cp.caja_ocultar_ui || false,
       repartidores_control_enabled: cp.repartidores_control_enabled === true,
       repartidores_preguntar: cp.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
+      repartidores_modo_asignacion: ['despacho', 'ambos'].includes(cp.repartidores_modo_asignacion) ? cp.repartidores_modo_asignacion : 'al_cobrar',
+      repartidores_codigo_ticket: cp.repartidores_codigo_ticket === true,
+      repartidores_hoja_ruta: cp.repartidores_hoja_ruta === true,
+      repartidores_conteo_billetes: cp.repartidores_conteo_billetes === true,
       dashboard_ventas_enabled: cp.dashboard_ventas_enabled !== false,
       dashboard_selforder_enabled: cp.dashboard_selforder_enabled !== false,
       dashboard_categorias_enabled: cp.dashboard_categorias_enabled || false,
@@ -592,6 +602,10 @@ export default function ConfiguracionPage() {
           caja_ocultar_ui: form.caja_ocultar_ui,
           repartidores_control_enabled: form.repartidores_control_enabled,
           repartidores_preguntar: form.repartidores_preguntar,
+          repartidores_modo_asignacion: form.repartidores_modo_asignacion,
+          repartidores_codigo_ticket: form.repartidores_codigo_ticket,
+          repartidores_hoja_ruta: form.repartidores_hoja_ruta,
+          repartidores_conteo_billetes: form.repartidores_conteo_billetes,
           dashboard_ventas_enabled: form.dashboard_ventas_enabled,
           dashboard_selforder_enabled: form.dashboard_selforder_enabled,
           dashboard_categorias_enabled: form.dashboard_categorias_enabled,
@@ -676,6 +690,7 @@ export default function ConfiguracionPage() {
       impresora_modelo: '', impresora_ancho: 80, impresora_auto_print: false, impresora_copias: 1,
       caja_auto_enabled: false, caja_ocultar_ui: false,
       repartidores_control_enabled: false, repartidores_preguntar: 'todas',
+      repartidores_modo_asignacion: 'al_cobrar', repartidores_codigo_ticket: false, repartidores_hoja_ruta: false, repartidores_conteo_billetes: false,
       dashboard_ventas_enabled: true, dashboard_selforder_enabled: true,
       dashboard_categorias_enabled: false, dashboard_drill_down_enabled: false,
       dashboard_unidad_enabled: false, dashboard_top_productos_enabled: false,
@@ -1445,6 +1460,16 @@ export default function ConfiguracionPage() {
             />
           )}
 
+          {/* Funciones opcionales de la empresa y plantilla por giro */}
+          {especSelEmpresaId && (
+            <FuncionesEmpresa
+              empresaId={especSelEmpresaId}
+              empresaNombre={especEmpresas.find((e) => e.id === especSelEmpresaId)?.nombre}
+              tiendaId={selected && Number(selected.empresa_id) === especSelEmpresaId ? selected.id : null}
+              tiendaNombre={selected?.nombre}
+            />
+          )}
+
           {!selected ? (
             <div className="card text-center text-slate-500 py-6 text-sm">Selecciona Tenant → Empresa → Tienda para configurar</div>
           ) : (
@@ -1510,6 +1535,29 @@ export default function ConfiguracionPage() {
                         </div>
                       </label>
                     ))}
+                    <span className="text-xs text-slate-400 block pt-2">¿Cómo se asigna el pedido al repartidor?</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {([
+                        ['al_cobrar', 'Al cobrar', 'La caja pregunta quién lo lleva.'],
+                        ['despacho', 'En despacho', 'Se cobra sin preguntar; luego se escanea el gafete y los tickets.'],
+                        ['ambos', 'Ambos', 'Se puede elegir al cobrar o despachar después.'],
+                      ] as const).map(([valor, titulo, desc]) => (
+                        <button key={valor} type="button"
+                          onClick={() => setForm({ ...form, repartidores_modo_asignacion: valor, ...(valor !== 'al_cobrar' ? { repartidores_codigo_ticket: true } : {}) })}
+                          className={`text-left p-2.5 rounded-xl border-2 ${form.repartidores_modo_asignacion === valor ? 'border-iados-primary bg-iados-primary/10' : 'border-iados-border/60'}`}>
+                          <span className="block text-sm font-semibold text-iados-text">{titulo}</span>
+                          <span className="block text-xs text-iados-sub">{desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <Interruptor activo={form.repartidores_codigo_ticket} onCambio={(v) => setForm({ ...form, repartidores_codigo_ticket: v })}
+                      deshabilitado={form.repartidores_modo_asignacion !== 'al_cobrar'}
+                      etiqueta="Código de barras en el ticket"
+                      descripcion={form.repartidores_modo_asignacion !== 'al_cobrar' ? 'Necesario para despachar: el ticket se escanea.' : 'Permite escanear el ticket para asignarlo o buscarlo.'} />
+                    <Interruptor activo={form.repartidores_hoja_ruta} onCambio={(v) => setForm({ ...form, repartidores_hoja_ruta: v })}
+                      etiqueta="Imprimir hoja de ruta" descripcion="Al terminar el despacho se imprime la lista de pedidos con dirección, teléfono y cuánto cobrar." />
+                    <Interruptor activo={form.repartidores_conteo_billetes} onCambio={(v) => setForm({ ...form, repartidores_conteo_billetes: v })}
+                      etiqueta="Liquidar contando billetes" descripcion="Al liquidar se cuenta el efectivo por denominación y se ve al instante si falta o sobra." />
                   </div>
                 )}
               </div>
@@ -1907,6 +1955,39 @@ export default function ConfiguracionPage() {
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modo claro/oscuro de ESTA tienda: se guarda al tocarlo */}
+          {selected && (
+            <div className="card flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px]">
+                <h3 className="font-bold text-sm text-iados-text">Pantalla clara u oscura</h3>
+                <p className="text-xs text-iados-sub">Solo para «{selected.nombre}». Oscura cansa menos la vista; clara se lee mejor con mucha luz.</p>
+              </div>
+              <div className="flex gap-2" role="radiogroup" aria-label="Modo de pantalla">
+                {([['oscuro', 'Oscura'], ['claro', 'Clara']] as const).map(([valor, texto]) => {
+                  const activo = (selected.config_pos?.modo_visual === 'claro' ? 'claro' : 'oscuro') === valor;
+                  return (
+                    <button key={valor} type="button" role="radio" aria-checked={activo}
+                      onClick={async () => {
+                        if (activo) return;
+                        try {
+                          await tiendasApi.update(selected.id, { config_pos: { modo_visual: valor } });
+                          setSelected({ ...selected, config_pos: { ...(selected.config_pos || {}), modo_visual: valor } });
+                          if (Number(selected.id) === Number(user?.tienda_id)) {
+                            useThemeStore.getState().setModoTienda(valor);
+                            try { localStorage.setItem(`pos_modo_visual_${selected.id}`, valor); } catch { /* sin almacenamiento */ }
+                          }
+                          toast.success(valor === 'claro' ? 'Pantalla clara' : 'Pantalla oscura');
+                        } catch { toast.error('No se pudo guardar'); }
+                      }}
+                      className={`px-4 py-2 rounded-xl text-sm font-semibold border-2 ${activo ? 'border-iados-primary bg-iados-primary/15 text-iados-text' : 'border-iados-border/60 text-iados-sub'}`}>
+                      {texto}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

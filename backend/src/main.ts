@@ -10,8 +10,12 @@ import { LicenciasService } from './modules/licencias/licencias.service';
 async function bootstrap() {
   // bodyParser: false → registramos nuestros propios con límite ampliado para upload de imágenes
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
-  app.use(express.json({ limit: '20mb' }));
-  app.use(express.urlencoded({ limit: '20mb', extended: true }));
+  // El aviso de WooCommerce se valida con la firma del cuerpo tal cual llegó: solo esa ruta lo guarda.
+  const guardarCuerpoCrudo = (req: any, _res: any, buf: Buffer) => {
+    if (String(req.originalUrl || req.url || '').includes('/woocommerce/webhook/')) req.rawBody = buf;
+  };
+  app.use(express.json({ limit: '20mb', verify: guardarCuerpoCrudo }));
+  app.use(express.urlencoded({ limit: '20mb', extended: true, verify: guardarCuerpoCrudo }));
 
   // Licencia: interceptor global (corre después de los guards de cada ruta, cuando req.user ya existe).
   // Solo frena escrituras de clientes con licencia obligatoria vencida o suspendida.

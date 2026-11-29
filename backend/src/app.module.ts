@@ -45,6 +45,9 @@ import { ApartadosModule } from './modules/apartados/apartados.module';
 import { TransferenciasModule } from './modules/transferencias/transferencias.module';
 import { MonitorModule } from './modules/monitor/monitor.module';
 import { RepartidoresControlModule } from './modules/repartidores-control/repartidores-control.module';
+import { ServiciosModule } from './modules/servicios/servicios.module';
+import { ComisionesModule } from './modules/comisiones/comisiones.module';
+import { WoocommerceModule } from './modules/woocommerce/woocommerce.module';
 import { AsistenteIaModule } from './modules/asistente-ia/asistente-ia.module';
 
 // En SERVER LOCAL/EXTERNO: servir desde frontend/dist-prod (build con plantillas).
@@ -107,6 +110,9 @@ const _serveStatic = existsSync(_staticRoot);
     TransferenciasModule,
     MonitorModule,
     RepartidoresControlModule,
+    ServiciosModule,
+    ComisionesModule,
+    WoocommerceModule,
     AsistenteIaModule,
   ],
   providers: [SchemaSyncService],

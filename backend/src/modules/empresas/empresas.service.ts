@@ -1,10 +1,11 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import { Empresa } from './empresa.entity';
 import { TipoCambioHistorial } from './tipo-cambio-historial.entity';
 import { UserRole } from '../users/user.entity';
+import { BANDERAS_EMPRESA_SOLO_SUPERADMIN, DEPENDENCIAS_EMPRESA, NOMBRE_BANDERA } from '../../common/utils/banderas.util';
 
 @Injectable()
 export class EmpresasService {
@@ -127,10 +128,23 @@ export class EmpresasService {
     if (scope.rol !== UserRole.SUPERADMIN) where.tenant_id = scope.tenant_id;
     const empresa = await this.repo.findOne({ where });
     if (!empresa) throw new NotFoundException('Empresa no encontrada');
-    // empleados_enabled (modulo biometrico) solo lo puede tocar superadmin, aunque el
-    // endpoint tambien admita admin para el resto de flags de config_especial
-    const { empleados_enabled, ...rest } = data;
-    const safeData = scope.rol === UserRole.SUPERADMIN ? data : rest;
+    // Las banderas de funciones opcionales (biometrico, servicios, comisiones, etc.) solo
+    // las puede tocar superadmin, aunque el endpoint tambien admita admin para el resto
+    // de flags de config_especial.
+    const safeData: any = { ...data };
+    if (scope.rol !== UserRole.SUPERADMIN) {
+      for (const k of BANDERAS_EMPRESA_SOLO_SUPERADMIN) delete safeData[k];
+    } else {
+      // No se enciende una bandera si la que necesita esta apagada.
+      const despues = { ...(empresa.config_especial || {}), ...safeData };
+      for (const [k, deps] of Object.entries(DEPENDENCIAS_EMPRESA)) {
+        if (safeData[k] !== true) continue;
+        const falta = deps.find((d) => despues[d] !== true);
+        if (falta) {
+          throw new BadRequestException(`Primero activa "${NOMBRE_BANDERA[falta] || falta}"`);
+        }
+      }
+    }
     const activandoInventarioCompartido = safeData.inventario_compartido === true && empresa.config_especial?.inventario_compartido !== true;
     // El modo manual de tipo_cambio usa tipo_cambio_manual como tipo_cambio_actual de una vez,
     // asi el resto del sistema (POS, tickets) solo necesita leer tipo_cambio_actual.

@@ -36,6 +36,8 @@ interface POSState {
 
   setCart: (cart: CartItem[]) => void;
   addToCart: (producto: Producto, cantidad?: number) => void;
+  // Linea de servicio: siempre renglon propio (otra empleada u otro paquete no se juntan).
+  addLineaServicio: (producto: Producto, extra: { empleado_id?: number; empleado_nombre?: string; paquete_id?: number; precio?: number }) => void;
   removeFromCart: (itemId: string) => void;
   updateQuantity: (itemId: string, cantidad: number) => void;
   updateItemPrice: (id: string, price: number) => void;
@@ -100,7 +102,7 @@ export const usePOSStore = create<POSState>((set, get) => ({
   addToCart: (producto, cantidad = 1) => {
     const cart = get().cart;
     const existing = cart.find(
-      (i) => i.producto_id === producto.id && !i.modificadores && !i.notas,
+      (i) => i.producto_id === producto.id && !i.modificadores && !i.notas && !i.empleado_id && !i.paquete_id,
     );
 
     if (existing) {
@@ -134,6 +136,27 @@ export const usePOSStore = create<POSState>((set, get) => ({
       };
       set({ cart: [...cart, item] });
     }
+  },
+
+  addLineaServicio: (producto, extra) => {
+    const precio = Number(producto.precio);
+    const item: CartItem = {
+      id: uuidv4(),
+      producto_id: producto.id,
+      sku: producto.sku,
+      nombre: producto.nombre,
+      precio,
+      cantidad: 1,
+      descuento: 0,
+      impuesto: 0,
+      subtotal: extra.precio !== undefined ? extra.precio : precio,
+      stock_actual: (producto as any).stock_actual !== undefined ? Number((producto as any).stock_actual) : undefined,
+      controla_stock: (producto as any).controla_stock,
+      ...(extra.precio !== undefined ? { precioManual: extra.precio } : {}),
+      ...(extra.empleado_id ? { empleado_id: extra.empleado_id, empleado_nombre: extra.empleado_nombre } : {}),
+      ...(extra.paquete_id ? { paquete_id: extra.paquete_id } : {}),
+    };
+    set({ cart: [...get().cart, item] });
   },
 
   removeFromCart: (itemId) =>

@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, InternalServerErrorException, Logger, HttpException } from '@nestjs/common';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, Between, DataSource } from 'typeorm';
 import { Venta, VentaDetalle, VentaPago, VentaEstado } from './venta.entity';
@@ -6,6 +6,7 @@ import { Auditoria } from './auditoria.entity';
 import { Caja, CajaEstado } from '../caja/caja.entity';
 import { EmpresasService } from '../empresas/empresas.service';
 import { ApartadosService } from '../apartados/apartados.service';
+import { VentaExtensionesService, ContextoVenta } from '../servicios/venta-extensiones.service';
 import { v4 as uuid } from 'uuid';
 
 @Injectable()
@@ -19,6 +20,7 @@ export class VentasService {
     @InjectDataSource() private dataSource: DataSource,
     private empresasService: EmpresasService,
     private apartadosService: ApartadosService,
+    private ventaExt: VentaExtensionesService,
   ) {}
 
   // Igual que en pedidos: el folio no cambia, solo se expone tambien el consecutivo
@@ -60,10 +62,14 @@ export class VentasService {
     });
   }
 
-  async crear(data: any, scope: any, opciones: { offline?: boolean } = {}) {
+  async crear(data: any, scope: any, opciones: { offline?: boolean; canalExterno?: boolean } = {}) {
     const esOffline = !!opciones.offline;
-    const caja = await this.resolverCaja(data.caja_id, scope, esOffline);
-    if (!caja && !esOffline) throw new BadRequestException('La caja no está abierta');
+    // Pedido de una tienda en línea (WooCommerce): ya se cobró allá, así que no entra a
+    // ninguna caja (caja_id 0, fuera de todo corte) y, como ya ocurrió, no se rechaza por stock.
+    const externo = !!opciones.canalExterno;
+    const caja = externo ? null : await this.resolverCaja(data.caja_id, scope, esOffline);
+    if (!caja && !esOffline && !externo) throw new BadRequestException('La caja no está abierta');
+    const yaOcurrio = esOffline || externo;
 
     // Con "inventario compartido" activo, el stock que manda es el de ESTA tienda
     // (producto_tienda.stock) en vez del acumulado de la empresa (productos.stock_actual).
@@ -73,7 +79,7 @@ export class VentasService {
     // La venta offline ya salio de la tienda: validar stock aqui solo lograria
     // rechazarla para siempre, asi que se acepta (el stock puede quedar en negativo
     // y eso es justamente lo que hay que ver en inventario).
-    for (const item of esOffline ? [] : data.items || []) {
+    for (const item of yaOcurrio ? [] : data.items || []) {
       if (!item.producto_id || !item.cantidad) continue;
       if (inventario_compartido) {
         // apartado_tienda_id: el cashier eligio surtir este renglon desde otra tienda de la
@@ -106,13 +112,30 @@ export class VentasService {
       }
     }
 
+    // Funciones opcionales de la empresa (servicios, kits, sesiones, saldos). Sin ninguna
+    // encendida, `ext` es null y la venta sigue exactamente igual que siempre.
+    let ext: ContextoVenta | null = null;
+    try {
+      ext = await this.ventaExt.contexto(scope);
+    } catch (e: any) {
+      this.logger.error(`No se pudieron leer las funciones opcionales: ${e?.message}`);
+    }
+    if (ext) {
+      try {
+        await this.ventaExt.validarAntes(ext, data, scope, yaOcurrio);
+      } catch (e: any) {
+        if (e instanceof HttpException) throw e;
+        this.logger.error(`Validación de servicios/kits: ${e?.message}`, e?.stack);
+      }
+    }
+
     const { folio, numero: numero_orden } = await this.generateFolio(scope.tienda_id);
 
     const venta = this.ventasRepo.create({
       tenant_id: scope.tenant_id,
       empresa_id: scope.empresa_id,
       tienda_id: scope.tienda_id,
-      caja_id: caja?.id ?? data.caja_id ?? null,
+      caja_id: externo ? 0 : caja?.id ?? data.caja_id ?? null,
       usuario_id: scope.id || scope.sub,
       folio,
       numero_orden,
@@ -249,6 +272,15 @@ export class VentasService {
       }
     }
 
+    // Empleada que atendió, componentes de kits, sesiones y pago con saldo (nunca truena).
+    if (ext) {
+      try {
+        await this.ventaExt.aplicarDespues(ext, saved, data, scope, folio);
+      } catch (e: any) {
+        this.logger.error(`Venta ${folio}: error en funciones opcionales: ${e?.message}`, e?.stack);
+      }
+    }
+
     // WhatsApp stock-low alerts via Fonnte. Sin esperarla: la venta ya quedo
     // guardada, y sin internet (o con un modem sin salida) el cobro se quedaba
     // colgado hasta que la llamada a Fonnte se rindiera.
@@ -280,6 +312,9 @@ export class VentasService {
     venta.estado = VentaEstado.CANCELADA;
     venta.notas = `${venta.notas || ''} | CANCELADA: ${motivo}`;
     const saved = await this.ventasRepo.save(venta);
+
+    // Regresa sesiones y saldo usados y quita la atención de comisiones (nunca truena).
+    await this.ventaExt.alCancelar(venta, scope);
 
     await this.auditoriaRepo.save(this.auditoriaRepo.create({
       tenant_id: scope.tenant_id,

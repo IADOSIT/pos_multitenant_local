@@ -21,6 +21,7 @@ const schedule_1 = require("@nestjs/schedule");
 const empresa_entity_1 = require("./empresa.entity");
 const tipo_cambio_historial_entity_1 = require("./tipo-cambio-historial.entity");
 const user_entity_1 = require("../users/user.entity");
+const banderas_util_1 = require("../../common/utils/banderas.util");
 let EmpresasService = EmpresasService_1 = class EmpresasService {
     constructor(repo, historialRepo, dataSource) {
         this.repo = repo;
@@ -100,8 +101,22 @@ let EmpresasService = EmpresasService_1 = class EmpresasService {
         const empresa = await this.repo.findOne({ where });
         if (!empresa)
             throw new common_1.NotFoundException('Empresa no encontrada');
-        const { empleados_enabled, ...rest } = data;
-        const safeData = scope.rol === user_entity_1.UserRole.SUPERADMIN ? data : rest;
+        const safeData = { ...data };
+        if (scope.rol !== user_entity_1.UserRole.SUPERADMIN) {
+            for (const k of banderas_util_1.BANDERAS_EMPRESA_SOLO_SUPERADMIN)
+                delete safeData[k];
+        }
+        else {
+            const despues = { ...(empresa.config_especial || {}), ...safeData };
+            for (const [k, deps] of Object.entries(banderas_util_1.DEPENDENCIAS_EMPRESA)) {
+                if (safeData[k] !== true)
+                    continue;
+                const falta = deps.find((d) => despues[d] !== true);
+                if (falta) {
+                    throw new common_1.BadRequestException(`Primero activa "${banderas_util_1.NOMBRE_BANDERA[falta] || falta}"`);
+                }
+            }
+        }
         const activandoInventarioCompartido = safeData.inventario_compartido === true && empresa.config_especial?.inventario_compartido !== true;
         const tipoCambioAnterior = empresa.config_especial?.moneda?.tipo_cambio_actual;
         let registrarHistorialManual = null;

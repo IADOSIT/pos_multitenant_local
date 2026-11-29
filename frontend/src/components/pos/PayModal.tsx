@@ -9,8 +9,11 @@ import { abrirCajon, debeAbrirPorVenta } from '../../api/puenteLocal';
 import { printTicket } from '../../utils/printTicket';
 import { money } from '../../utils/money';
 import { avisarVentaCobrada } from '../../utils/ventaCobrada';
+import { useRepartidoresCtlStore } from '../../store/repartidoresCtl.store';
+import { useServiciosStore, faltaParaCobrar } from '../../store/servicios.store';
+import { ClienteServicioChip } from './ServiciosPOS';
 import toast from 'react-hot-toast';
-import { X, DollarSign, CreditCard, ArrowRightLeft, Banknote, Printer, ShoppingBag, Wifi, Smartphone, RotateCw, CheckCircle2, XCircle } from 'lucide-react';
+import { X, DollarSign, CreditCard, ArrowRightLeft, Banknote, Printer, ShoppingBag, Wifi, Smartphone, RotateCw, CheckCircle2, XCircle, Wallet } from 'lucide-react';
 
 interface Props {
   onClose: (mantenerAbierta?: boolean) => void;
@@ -101,7 +104,16 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
   const totalBase = precioManualActivo
     ? itemsParaPrecio.reduce((sum, it) => sum + (parseFloat(preciosManual[it.id] || '0') || 0) * it.cantidad, 0)
     : (pedido ? Number(pedido.total) : getTotal());
-  const total = totalBase + propina;
+  const totalVenta = totalBase + propina;
+  // Saldo a favor del cliente (modulo de servicios, solo con red y en venta directa).
+  // `total` es lo que falta por cobrar: todo el cobro de abajo trabaja sobre ese resto.
+  const svcSaldos = useServiciosStore((s) => s.saldos);
+  const svcCliente = useServiciosStore((s) => s.cliente);
+  const [usarSaldo, setUsarSaldo] = useState(false);
+  const saldoDisponible = !pedido && isOnline && svcSaldos && svcCliente ? Math.max(0, Number(svcCliente.saldo) || 0) : 0;
+  const pagoSaldo = usarSaldo && saldoDisponible > 0 ? Math.round(Math.min(saldoDisponible, totalVenta) * 100) / 100 : 0;
+  const total = pagoSaldo > 0 ? Math.max(0, Math.round((totalVenta - pagoSaldo) * 100) / 100) : totalVenta;
+  useEffect(() => { setUsarSaldo(false); }, [svcCliente?.id]);
 
   // Gateway state
   const [gwConfig, setGwConfig] = useState<any>(null);
@@ -274,6 +286,10 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
   };
 
   const ticketConfigRef = useRef<any>(null);
+  // Folio en codigo de barras al pie del ticket: solo si la tienda usa Despacho de repartidores.
+  const barrasRef = useRef<string | null>(null);
+  const folioEnBarras = (folio?: string | null) =>
+    (useRepartidoresCtlStore.getState().codigoTicket && folio ? String(folio) : null);
 
   /**
    * Pulso al cajon de dinero al cerrar la venta.
@@ -296,8 +312,9 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
       const { data: ticket } = await ticketsApi.preview(ventaData);
       ticketRawRef.current = ticket.raw;
       ticketConfigRef.current = ticket;
+      barrasRef.current = folioEnBarras(ventaData?.folio);
       if (ticket.impresion_enabled !== false) {
-        printTicket(ticket.raw, ticket.ancho_papel, ticket.fuente_familia, ticket.fuente_tamano, resolveUploadUrl(ticket.logo_url), ticket.logo_posicion, ticket.copias || 1, ticket.modo_impresion);
+        printTicket(ticket.raw, ticket.ancho_papel, ticket.fuente_familia, ticket.fuente_tamano, resolveUploadUrl(ticket.logo_url), ticket.logo_posicion, ticket.copias || 1, ticket.modo_impresion, barrasRef.current);
       }
     } catch {
       toast.error('No se pudo generar el ticket');
@@ -315,8 +332,9 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
       const raw = ticketOfflineRaw(ventaData, folioOffline, cfg);
       ticketRawRef.current = raw;
       ticketConfigRef.current = cfg;
+      barrasRef.current = folioEnBarras(folioOffline);
       if (cfg?.impresion_enabled !== false) {
-        printTicket(raw, cfg?.ancho_papel, cfg?.fuente_familia, cfg?.fuente_tamano, null, cfg?.logo_posicion, cfg?.copias || 1, cfg?.modo_impresion);
+        printTicket(raw, cfg?.ancho_papel, cfg?.fuente_familia, cfg?.fuente_tamano, null, cfg?.logo_posicion, cfg?.copias || 1, cfg?.modo_impresion, barrasRef.current);
       }
     } catch {
       // Si no se puede imprimir, la venta ya quedo guardada: eso es lo que no se puede perder.
@@ -326,7 +344,7 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
   const handleReprint = () => {
     if (ticketRawRef.current) {
       const t = ticketConfigRef.current;
-      printTicket(ticketRawRef.current, t?.ancho_papel, t?.fuente_familia, t?.fuente_tamano, resolveUploadUrl(t?.logo_url), t?.logo_posicion, t?.copias || 1, t?.modo_impresion);
+      printTicket(ticketRawRef.current, t?.ancho_papel, t?.fuente_familia, t?.fuente_tamano, resolveUploadUrl(t?.logo_url), t?.logo_posicion, t?.copias || 1, t?.modo_impresion, barrasRef.current);
     }
   };
 
@@ -347,11 +365,15 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
       modificadores: i.modificadores,
       notas: i.notas,
       apartado_tienda_id: i.apartado_tienda_id,
+      ...(i.empleado_id ? { empleado_id: i.empleado_id, empleado_nombre: i.empleado_nombre } : {}),
+      ...(i.paquete_id ? { paquete_id: i.paquete_id } : {}),
     })),
     subtotal: getSubtotal(),
     descuento: 0,
     impuestos: getImpuestos(),
-    total,
+    total: totalVenta,
+    ...(svcCliente ? { cliente_id: svcCliente.id } : {}),
+    ...(pagoSaldo > 0 ? { saldo_cliente: { monto: pagoSaldo } } : {}),
     propina: propina || 0,
     metodo_pago: isGatewayMethod(metodo) ? 'tarjeta' : metodo,
     pago_efectivo: metodo === 'efectivo' || metodo === 'mixto' ? Number(pagoEfectivo || 0) : null,
@@ -386,6 +408,10 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
 
   const handlePay = async (mantenerAbierta = false) => {
     if (!canPay()) return;
+    if (!pedido) {
+      const falta = faltaParaCobrar(cart);
+      if (falta) { toast.error(falta); return; }
+    }
     setLoading(true);
 
     try {
@@ -464,6 +490,9 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
       // Si el servidor respondió (4xx/5xx), mostrar el mensaje real — NO guardar offline
       if (err.response) {
         toast.error(err.response?.data?.message || 'Error al procesar pago');
+      } else if (!pedido && pagoSaldo > 0) {
+        // El saldo del cliente se valida en el servidor: sin red no se puede usar.
+        toast.error('Sin conexión: quita el pago con saldo y cobra de otra forma');
       } else if (!pedido) {
         // Error de red real (sin respuesta) — guardar offline
         const ventaData = buildVentaData();
@@ -640,12 +669,35 @@ export default function PayModal({ onClose, isOnline, pedido, cajaManaged, inlin
               <ShoppingBag size={14} /> Para llevar
             </div>
           )}
-          <p className="text-sm text-slate-400">Total a cobrar</p>
+          <p className="text-sm text-slate-400">{pagoSaldo > 0 ? 'Por cobrar' : 'Total a cobrar'}</p>
           <p className="text-4xl font-bold text-iados-accent">${money(total)}</p>
+          {pagoSaldo > 0 && (
+            <p className="text-sm text-iados-sub mt-1 tabular-nums">Venta ${money(totalVenta)} · Saldo −${money(pagoSaldo)}</p>
+          )}
           {propina > 0 && (
             <p className="text-sm text-green-400 mt-1">Propina incluida: ${money(propina)} · Base: ${money(totalBase)}</p>
           )}
         </div>
+
+        {/* Servicios: cliente y su saldo a favor (solo empresas con el modulo encendido) */}
+        {!pedido && !inline && <div className="mb-3"><ClienteServicioChip conSesiones={false} /></div>}
+        {saldoDisponible > 0 && !disabled && (
+          <button
+            type="button"
+            onClick={() => setUsarSaldo((v) => !v)}
+            aria-pressed={usarSaldo}
+            className={`w-full mb-3 flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-colors ${usarSaldo ? 'bg-iados-primary/15 border-iados-primary' : 'bg-iados-card border-iados-border/40 hover:border-iados-primary'}`}
+          >
+            <Wallet size={20} className="text-iados-primary shrink-0" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold text-iados-text">{usarSaldo ? 'Pagando con saldo' : 'Usar saldo del cliente'}</span>
+              <span className="block text-xs text-iados-sub tabular-nums">Tiene ${money(saldoDisponible)} a favor</span>
+            </span>
+            <span className={`w-5 h-5 rounded-md border-2 flex items-center justify-center ${usarSaldo ? 'bg-iados-primary border-iados-primary text-white' : 'border-iados-border'}`}>
+              {usarSaldo && <CheckCircle2 size={14} />}
+            </span>
+          </button>
+        )}
 
         {/* Métodos de pago */}
         <div className={`grid gap-2 mb-2 ${inline ? 'grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>

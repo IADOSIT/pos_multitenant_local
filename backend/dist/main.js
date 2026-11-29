@@ -9,8 +9,12 @@ const licencia_interceptor_1 = require("./common/interceptors/licencia.intercept
 const licencias_service_1 = require("./modules/licencias/licencias.service");
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule, { bodyParser: false });
-    app.use(express.json({ limit: '20mb' }));
-    app.use(express.urlencoded({ limit: '20mb', extended: true }));
+    const guardarCuerpoCrudo = (req, _res, buf) => {
+        if (String(req.originalUrl || req.url || '').includes('/woocommerce/webhook/'))
+            req.rawBody = buf;
+    };
+    app.use(express.json({ limit: '20mb', verify: guardarCuerpoCrudo }));
+    app.use(express.urlencoded({ limit: '20mb', extended: true, verify: guardarCuerpoCrudo }));
     const licService = app.get(licencias_service_1.LicenciasService);
     app.useGlobalInterceptors(new licencia_interceptor_1.LicenciaInterceptor(licService));
     app.useStaticAssets((0, path_1.join)(process.cwd(), 'uploads'), { prefix: '/api/uploads' });

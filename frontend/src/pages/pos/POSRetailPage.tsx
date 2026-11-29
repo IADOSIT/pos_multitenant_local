@@ -10,6 +10,7 @@ import { Producto } from '../../types';
 import { money } from '../../utils/money';
 import PayModal from '../../components/pos/PayModal';
 import EstadoOffline from '../../components/pos/EstadoOffline';
+import { useAgregarServicio, ClienteServicioChip, EtiquetaServicio } from '../../components/pos/ServiciosPOS';
 import BotonAsistente from '../../components/asistente/BotonAsistente';
 import { Minus, Plus, Trash2, ShoppingCart, ScanLine, HelpCircle, Keyboard, X, FilePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -27,6 +28,7 @@ export default function POSRetailPage() {
     setIvaConfig, setModoServicio, updateItemPrice, updateItemNotes,
   } = usePOSStore();
   const ticketsList = useRetailTickets((s) => s.tickets);
+  const agregarServicio = useAgregarServicio();
   const activeTicketId = useRetailTickets((s) => s.activeId);
 
   // Carga un ticket en el carrito activo del POS.
@@ -202,6 +204,11 @@ export default function POSRetailPage() {
       setBusqueda('');
       setResIdx(0);
       setCotizaPend({ producto: p, precio: '' });
+      return;
+    }
+    if (agregarServicio.interceptar(p)) {
+      setBusqueda('');
+      setResIdx(0);
       return;
     }
     addToCart(p, 1);
@@ -403,7 +410,10 @@ export default function POSRetailPage() {
                   <tr key={i.id} data-row={idx}
                     className={`border-b border-slate-800 ${idx === selIdx ? 'bg-iados-primary/25 ring-1 ring-inset ring-iados-primary' : 'hover:bg-iados-card/40'}`}>
                     <td className="px-3 py-2 text-slate-400 tabular-nums whitespace-nowrap">{i.sku}</td>
-                    <td className="px-3 py-2 text-white font-medium">{i.nombre}</td>
+                    <td className="px-3 py-2 text-white font-medium">
+                      {i.nombre}
+                      {(i.empleado_id || i.paquete_id || agregarServicio.activo) && <div><EtiquetaServicio item={i} /></div>}
+                    </td>
                     {/* El importe ya usa precioManual (pieza cotizada); el unitario debe leerlo igual. */}
                     {mostrarPrecios && <td className="px-3 py-2 text-right text-slate-300 tabular-nums">${money(i.precioManual ?? i.precio)}</td>}
                     <td className="px-3 py-2">
@@ -452,6 +462,9 @@ export default function POSRetailPage() {
               )}
             </div>
           )}
+
+          <ClienteServicioChip />
+          {agregarServicio.modales}
 
           {cajaLoaded && !cajaActiva && !cajaManaged && (
             <div className="p-3 rounded-xl bg-amber-900/30 border border-amber-700 text-amber-300 text-sm text-center">

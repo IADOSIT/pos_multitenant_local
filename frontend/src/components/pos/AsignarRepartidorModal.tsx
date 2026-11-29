@@ -59,8 +59,10 @@ export default function AsignarRepartidorModal({ tiendaId }: { tiendaId: number 
   useEffect(() => {
     const h = (e: Event) => {
       const d: VentaCobradaDetalle = (e as CustomEvent).detail || {};
-      const { habilitado, preguntar } = useRepartidoresCtlStore.getState();
+      const { habilitado, preguntar, modoAsignacion } = useRepartidoresCtlStore.getState();
       if (!habilitado) return;
+      // En modo Despacho la cajera solo cobra: el repartidor se carga al escanear el ticket.
+      if (modoAsignacion === 'despacho') return;
       if (preguntar === 'para_llevar' && d.tipo_servicio !== 'para_llevar') return;
       if (!d.venta_id && !d.folio_offline) return;
       setCola((c) => (c.some((x) => (d.venta_id && x.venta_id === d.venta_id) || (d.folio_offline && x.folio_offline === d.folio_offline))

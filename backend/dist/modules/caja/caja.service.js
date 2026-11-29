@@ -85,6 +85,18 @@ let CajaService = class CajaService {
         await this.cajaRepo.save(caja);
         return mov;
     }
+    async totalSaldoClientes(cajaId) {
+        try {
+            const [r] = await this.ventaRepo.query(`SELECT COALESCE(-SUM(s.monto), 0) AS total
+           FROM cliente_saldo_movimientos s
+           JOIN ventas v ON v.id = s.venta_id
+          WHERE v.caja_id = ? AND v.estado = 'completada' AND s.tipo IN ('cargo', 'devolucion')`, [cajaId]);
+            return Math.round(Number(r?.total || 0) * 100) / 100;
+        }
+        catch {
+            return 0;
+        }
+    }
     async corteX(id) {
         const caja = await this.cajaRepo.findOne({ where: { id }, relations: ['movimientos'] });
         if (!caja)
@@ -104,6 +116,7 @@ let CajaService = class CajaService {
                 total_efectivo: totalEfectivo,
                 total_tarjeta: totalTarjeta,
                 total_transferencia: totalTransferencia,
+                total_saldo_clientes: await this.totalSaldoClientes(id),
                 total_entradas: caja.total_entradas,
                 total_salidas: caja.total_salidas,
                 esperado_en_caja: Number(caja.fondo_apertura) + totalEfectivo + Number(caja.total_entradas) - Number(caja.total_salidas),
@@ -150,6 +163,7 @@ let CajaService = class CajaService {
                 total_efectivo: totalEfectivo,
                 total_tarjeta: totalTarjeta,
                 total_transferencia: totalTransferencia,
+                total_saldo_clientes: await this.totalSaldoClientes(id),
                 total_entradas: Number(caja.total_entradas || 0),
                 total_salidas: Number(caja.total_salidas || 0),
                 fondo_apertura: Number(caja.fondo_apertura || 0),

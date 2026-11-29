@@ -13,6 +13,7 @@ export declare class CajaController {
             total_efectivo: number;
             total_tarjeta: number;
             total_transferencia: number;
+            total_saldo_clientes: number;
             total_entradas: number;
             total_salidas: number;
             esperado_en_caja: number;
@@ -28,6 +29,7 @@ export declare class CajaController {
             total_efectivo: number;
             total_tarjeta: number;
             total_transferencia: number;
+            total_saldo_clientes: number;
             total_entradas: number;
             total_salidas: number;
             fondo_apertura: number;

@@ -18,7 +18,8 @@ const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const tienda_entity_1 = require("./tienda.entity");
 const user_entity_1 = require("../users/user.entity");
-const SOLO_SUPERADMIN_CONFIG_POS = ['repartidores_control_enabled', 'repartidores_preguntar'];
+const banderas_util_1 = require("../../common/utils/banderas.util");
+const SOLO_SUPERADMIN_CONFIG_POS = banderas_util_1.CONFIG_POS_SOLO_SUPERADMIN;
 let TiendasService = class TiendasService {
     constructor(repo) {
         this.repo = repo;

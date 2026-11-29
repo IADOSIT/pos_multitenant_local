@@ -40,6 +40,9 @@ const PerfilNegocioPage = lazy(() => import('./pages/admin/PerfilNegocioPage'));
 const ActivarLicenciaPage = lazy(() => import('./pages/ActivarLicenciaPage'));
 const LogisticaPage = lazy(() => import('./pages/logistica/LogisticaPage'));
 const RepartidoresPage = lazy(() => import('./pages/repartidores/RepartidoresPage'));
+const ServiciosPage = lazy(() => import('./pages/servicios/ServiciosPage'));
+const ComisionesPage = lazy(() => import('./pages/comisiones/ComisionesPage'));
+const WooCommercePage = lazy(() => import('./pages/woocommerce/WooCommercePage'));
 const RepartidorPage = lazy(() => import('./pages/public/RepartidorPage'));
 const BiometricoLivePage = lazy(() => import('./pages/public/BiometricoLivePage'));
 const AyudaPage = lazy(() => import('./pages/ayuda/AyudaPage'));
@@ -155,6 +158,21 @@ export default function App() {
           <Route path="repartidores" element={
             <PrivateRoute roles={['superadmin', 'admin', 'manager', 'cajero']}>
               <RepartidoresPage />
+            </PrivateRoute>
+          } />
+          <Route path="servicios" element={
+            <PrivateRoute roles={['superadmin', 'admin', 'manager', 'cajero']}>
+              <ServiciosPage />
+            </PrivateRoute>
+          } />
+          <Route path="comisiones" element={
+            <PrivateRoute roles={['superadmin', 'admin', 'manager', 'cajero']}>
+              <ComisionesPage />
+            </PrivateRoute>
+          } />
+          <Route path="woocommerce" element={
+            <PrivateRoute roles={['superadmin', 'admin', 'manager']}>
+              <WooCommercePage />
             </PrivateRoute>
           } />
           <Route path="ayuda" element={<AyudaPage />} />

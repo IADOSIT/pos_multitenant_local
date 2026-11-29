@@ -21,14 +21,16 @@ const auditoria_entity_1 = require("./auditoria.entity");
 const caja_entity_1 = require("../caja/caja.entity");
 const empresas_service_1 = require("../empresas/empresas.service");
 const apartados_service_1 = require("../apartados/apartados.service");
+const venta_extensiones_service_1 = require("../servicios/venta-extensiones.service");
 let VentasService = class VentasService {
-    constructor(ventasRepo, auditoriaRepo, cajaRepo, dataSource, empresasService, apartadosService) {
+    constructor(ventasRepo, auditoriaRepo, cajaRepo, dataSource, empresasService, apartadosService, ventaExt) {
         this.ventasRepo = ventasRepo;
         this.auditoriaRepo = auditoriaRepo;
         this.cajaRepo = cajaRepo;
         this.dataSource = dataSource;
         this.empresasService = empresasService;
         this.apartadosService = apartadosService;
+        this.ventaExt = ventaExt;
         this.logger = new common_1.Logger('VentasService');
     }
     async generateFolio(tienda_id) {
@@ -55,11 +57,13 @@ let VentasService = class VentasService {
     }
     async crear(data, scope, opciones = {}) {
         const esOffline = !!opciones.offline;
-        const caja = await this.resolverCaja(data.caja_id, scope, esOffline);
-        if (!caja && !esOffline)
+        const externo = !!opciones.canalExterno;
+        const caja = externo ? null : await this.resolverCaja(data.caja_id, scope, esOffline);
+        if (!caja && !esOffline && !externo)
             throw new common_1.BadRequestException('La caja no está abierta');
+        const yaOcurrio = esOffline || externo;
         const { inventario_compartido } = await this.empresasService.getConfigEspecial(scope.empresa_id);
-        for (const item of esOffline ? [] : data.items || []) {
+        for (const item of yaOcurrio ? [] : data.items || []) {
             if (!item.producto_id || !item.cantidad)
                 continue;
             if (inventario_compartido) {
@@ -81,12 +85,29 @@ let VentasService = class VentasService {
                 }
             }
         }
+        let ext = null;
+        try {
+            ext = await this.ventaExt.contexto(scope);
+        }
+        catch (e) {
+            this.logger.error(`No se pudieron leer las funciones opcionales: ${e?.message}`);
+        }
+        if (ext) {
+            try {
+                await this.ventaExt.validarAntes(ext, data, scope, yaOcurrio);
+            }
+            catch (e) {
+                if (e instanceof common_1.HttpException)
+                    throw e;
+                this.logger.error(`Validación de servicios/kits: ${e?.message}`, e?.stack);
+            }
+        }
         const { folio, numero: numero_orden } = await this.generateFolio(scope.tienda_id);
         const venta = this.ventasRepo.create({
             tenant_id: scope.tenant_id,
             empresa_id: scope.empresa_id,
             tienda_id: scope.tienda_id,
-            caja_id: caja?.id ?? data.caja_id ?? null,
+            caja_id: externo ? 0 : caja?.id ?? data.caja_id ?? null,
             usuario_id: scope.id || scope.sub,
             folio,
             numero_orden,
@@ -200,6 +221,14 @@ let VentasService = class VentasService {
                 this.logger.error(`Error descontando stock producto ${item.producto_id}: ${e?.message}`, e?.stack);
             }
         }
+        if (ext) {
+            try {
+                await this.ventaExt.aplicarDespues(ext, saved, data, scope, folio);
+            }
+            catch (e) {
+                this.logger.error(`Venta ${folio}: error en funciones opcionales: ${e?.message}`, e?.stack);
+            }
+        }
         this.sendStockAlerts(scope, folio).catch((e) => {
             this.logger.warn(`WhatsApp alert error: ${e?.message}`);
         });
@@ -225,6 +254,7 @@ let VentasService = class VentasService {
         venta.estado = venta_entity_1.VentaEstado.CANCELADA;
         venta.notas = `${venta.notas || ''} | CANCELADA: ${motivo}`;
         const saved = await this.ventasRepo.save(venta);
+        await this.ventaExt.alCancelar(venta, scope);
         await this.auditoriaRepo.save(this.auditoriaRepo.create({
             tenant_id: scope.tenant_id,
             empresa_id: scope.empresa_id,
@@ -412,6 +442,7 @@ exports.VentasService = VentasService = __decorate([
         typeorm_2.Repository,
         typeorm_2.DataSource,
         empresas_service_1.EmpresasService,
-        apartados_service_1.ApartadosService])
+        apartados_service_1.ApartadosService,
+        venta_extensiones_service_1.VentaExtensionesService])
 ], VentasService);
 //# sourceMappingURL=ventas.service.js.map

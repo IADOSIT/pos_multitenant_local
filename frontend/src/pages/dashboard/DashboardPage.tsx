@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { useScope } from '../../hooks/useScope';
 import SelfOrderDashboard from '../admin/SelfOrderDashboard';
+import PrimerosPasos from '../../components/dashboard/PrimerosPasos';
 
 const COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#a855f7', '#84cc16'];
 
@@ -310,6 +311,7 @@ export default function DashboardPage() {
 
   return (
     <div className="p-4 space-y-4 max-w-7xl mx-auto">
+      <PrimerosPasos />
       {/* Tabs principales */}
       <div className="flex flex-wrap items-center gap-1 border-b border-slate-700 pb-1">
         {([

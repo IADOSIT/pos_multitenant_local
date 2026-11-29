@@ -60,6 +60,11 @@ export interface CartItem {
   // pesados en el POS o leidos de la etiqueta de la bascula. La cantidad sigue
   // siendo 1 (una pieza pesada) y el precio de la linea es el total del peso.
   peso_kg?: number;
+  // Servicios (solo empresas con el modulo encendido): quien atendio esta linea y,
+  // si la visita usa una sesion de un paquete ya pagado, de cual paquete (linea en $0).
+  empleado_id?: number;
+  empleado_nombre?: string;
+  paquete_id?: number;
 }
 
 export interface Venta {

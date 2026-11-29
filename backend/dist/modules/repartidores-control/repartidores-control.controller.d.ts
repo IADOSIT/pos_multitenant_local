@@ -5,6 +5,10 @@ export declare class RepartidoresControlController {
     estado(scope: any): Promise<{
         habilitado: boolean;
         preguntar: string;
+        modo_asignacion: any;
+        codigo_ticket: boolean;
+        hoja_ruta: boolean;
+        conteo_billetes: boolean;
     }>;
     listar(scope: any): Promise<any[]>;
     crear(data: any, scope: any): Promise<{
@@ -39,6 +43,7 @@ export declare class RepartidoresControlController {
             efectivo: number;
         };
         ya_estaba: boolean;
+        cliente_telefono: any;
     } | {
         asignacion: any;
         repartidor: {
@@ -49,6 +54,7 @@ export declare class RepartidoresControlController {
             pedidos: number;
             efectivo: number;
         };
+        cliente_telefono: any;
         ya_estaba?: undefined;
     }>;
     reasignar(id: number, data: any, scope: any): Promise<{

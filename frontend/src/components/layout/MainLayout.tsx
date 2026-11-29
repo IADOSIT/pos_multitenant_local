@@ -11,7 +11,7 @@ import { resolveUploadUrl } from '../../api/client';
 import apiClient from '../../api/client';
 import toast from 'react-hot-toast';
 import {
-  Package, LogOut, Menu, X, Database, Lock, Truck, Scale, Store, PanelLeftClose, PanelLeftOpen, Keyboard, Bike
+  Package, LogOut, Menu, X, Database, Lock, Truck, Scale, Store, PanelLeftClose, PanelLeftOpen, Keyboard, Bike, Scissors, Percent, Globe
 } from 'lucide-react';
 import { logisticaApi, basculaApi, empresasApi } from '../../api/endpoints';
 import StockAlertBanner from '../ui/StockAlertBanner';
@@ -28,6 +28,8 @@ import PageHeader from './PageHeader';
 import { navItems } from './navItems';
 import AsignarRepartidorModal from '../pos/AsignarRepartidorModal';
 import { useRepartidoresCtlStore } from '../../store/repartidoresCtl.store';
+import { useThemeStore } from '../../store/theme.store';
+import { useServiciosStore } from '../../store/servicios.store';
 import BotonAsistente from '../asistente/BotonAsistente';
 import { useAsistenteIaStore } from '../../store/asistenteIa.store';
 
@@ -59,6 +61,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/perfil-negocio': 'Perfil del Negocio',
   '/ayuda': 'Ayuda',
   '/repartidores': 'Repartidores',
+  '/servicios': 'Servicios y clientes',
+  '/comisiones': 'Comisiones',
+  '/woocommerce': 'WooCommerce',
 };
 
 // Rutas cuyo contenido depende de UNA tienda concreta. Para un superadmin que NO ha
@@ -138,13 +143,25 @@ export default function MainLayout() {
 
   // Load config_pos flags (de la tienda de contexto: propia o la que ve el superadmin)
   const repartidoresCtl = useRepartidoresCtlStore((s) => s.habilitado);
+  const menuGiro = useServiciosStore((s) => s.menuGiro);
+  const banderasServ = useServiciosStore((s) => s.banderas);
   useEffect(() => {
     // Control de Repartidores: apagado hasta confirmar que ESTA tienda lo tiene encendido.
     useRepartidoresCtlStore.getState().apagar();
+    // Modo claro/oscuro de la tienda: primero el ultimo conocido (sirve sin red), luego el del servidor.
+    const claveModo = `pos_modo_visual_${tiendaCtxId || 0}`;
+    let modoGuardado: string | null = null;
+    try { modoGuardado = localStorage.getItem(claveModo); } catch { /* sin almacenamiento */ }
+    useThemeStore.getState().setModoTienda(modoGuardado);
+    // Servicios (empleada por linea, paquetes, saldo): solo si la empresa los tiene encendidos.
+    useServiciosStore.getState().cargar(`${tiendaCtxId || 0}`);
     if (tiendaCtxId) {
       import('../../api/endpoints').then(({ tiendasApi }) => {
         tiendasApi.get(tiendaCtxId).then(({ data }) => {
           const cp = data?.config_pos || {};
+          const modo = cp.modo_visual === 'claro' ? 'claro' : 'oscuro';
+          useThemeStore.getState().setModoTienda(modo);
+          try { localStorage.setItem(claveModo, modo); } catch { /* sin almacenamiento */ }
           setCajeroDashboard(cp.cajero_dashboard_enabled || false);
           setSidebarPermisos(cp.sidebar_permisos || {});
           setMesasMenuEnabled(cp.mesas_menu_enabled !== false);
@@ -272,6 +289,25 @@ export default function MainLayout() {
     })()
     : conLogistica;
 
+  // Servicios y Comisiones: solo si el superadmin los encendio para esta empresa.
+  const GESTION_NAV = ['superadmin', 'admin', 'manager'];
+  const extrasEmpresa = [
+    ...((banderasServ.servicios_enabled || banderasServ.kits_enabled || banderasServ.sesiones_enabled || banderasServ.saldos_clientes_enabled)
+      && user && ['superadmin', 'admin', 'manager', 'cajero'].includes(user.rol)
+      ? [{ to: '/servicios', icon: Scissors, label: 'Servicios', roles: ['superadmin', 'admin', 'manager', 'cajero'], badge: false }] : []),
+    ...(banderasServ.comisiones_enabled && user
+      && (GESTION_NAV.includes(user.rol) || (user.rol === 'cajero' && banderasServ.comisiones_avance_visible))
+      ? [{ to: '/comisiones', icon: Percent, label: 'Comisiones', roles: ['superadmin', 'admin', 'manager', 'cajero'], badge: false }] : []),
+    ...(banderasServ.woocommerce_enabled && user && GESTION_NAV.includes(user.rol)
+      ? [{ to: '/woocommerce', icon: Globe, label: 'WooCommerce', roles: GESTION_NAV, badge: false }] : []),
+  ];
+  const conExtras = extrasEmpresa.length
+    ? (() => {
+      const pos = Math.min(6, withLogistica.length);
+      return [...withLogistica.slice(0, pos), ...extrasEmpresa, ...withLogistica.slice(pos)];
+    })()
+    : withLogistica;
+
   // Bascula: se abre en ventana aparte (popup), no navega dentro del SPA — el cliente
   // se autodespacha ahi sin tocar el resto del sistema.
   const basculaNavItem = {
@@ -279,9 +315,17 @@ export default function MainLayout() {
     roles: ['superadmin', 'admin', 'manager', 'cajero', 'mesero'],
     badge: false, popup: true,
   };
-  const filtered = basculaEnabled && user && basculaNavItem.roles.includes(user.rol)
-    ? [...withLogistica, basculaNavItem]
-    : withLogistica;
+  const sinOrdenGiro = basculaEnabled && user && basculaNavItem.roles.includes(user.rol)
+    ? [...conExtras, basculaNavItem]
+    : conExtras;
+  // Plantilla del giro: sus opciones suben al inicio, en su orden; el resto queda igual.
+  // Solo reordena: nunca muestra ni oculta nada.
+  const filtered = menuGiro.length
+    ? sinOrdenGiro
+      .map((item, i) => ({ item, peso: menuGiro.includes(item.to) ? menuGiro.indexOf(item.to) : menuGiro.length + i }))
+      .sort((a, b) => a.peso - b.peso)
+      .map((x) => x.item)
+    : sinOrdenGiro;
 
   const abrirBasculaPopup = () => {
     window.open('/bascula-kiosko', 'bascula_kiosko', 'width=1000,height=800,resizable=yes');

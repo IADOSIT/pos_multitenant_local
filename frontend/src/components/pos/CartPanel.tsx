@@ -5,6 +5,7 @@ import { Minus, Plus, Trash2, ShoppingCart, Send, BookOpen, MessageSquare, Phone
 import { money } from '../../utils/money';
 import { formatMonto, MonedaConfig } from '../../utils/moneda';
 import toast from 'react-hot-toast';
+import { ClienteServicioChip, EtiquetaServicio } from './ServiciosPOS';
 
 interface Props {
   onPay: () => void;
@@ -314,6 +315,7 @@ export default function CartPanel({ onPay, onEnviarPedido, onAbrirCuenta, onPreC
       )}
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
+        <ClienteServicioChip />
         {cart.length === 0 ? (
           <div className="text-center text-slate-500 py-12">
             <ShoppingCart size={48} className="mx-auto mb-3 opacity-30" />
@@ -325,6 +327,7 @@ export default function CartPanel({ onPay, onEnviarPedido, onAbrirCuenta, onPreC
             <div key={item.id} className="bg-iados-card rounded-xl px-3 pt-2 pb-2">
               {/* Fila 1: Nombre completo como encabezado */}
               <p className="font-semibold text-sm leading-snug mb-1">{item.nombre}</p>
+              <div className="empty:hidden -mt-0.5 mb-1"><EtiquetaServicio item={item} /></div>
 
               {/* Kilos vendidos — solo en productos por peso (bascula o etiqueta escaneada).
                   Va aparte de las notas a proposito: el peso debe verse aunque el modulo

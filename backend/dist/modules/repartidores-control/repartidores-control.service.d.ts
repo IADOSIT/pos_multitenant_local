@@ -4,6 +4,11 @@ import { RepartidorQr } from './repartidor-qr.entity';
 import { RepartidorAsignacion } from './repartidor-asignacion.entity';
 import { RepartidorLiquidacion } from './repartidor-liquidacion.entity';
 export declare function normalizarCodigo(c: any): string;
+export declare const DENOMINACIONES: number[];
+export declare function totalConteo(conteo: any): {
+    total: number;
+    limpio: Record<string, number>;
+} | null;
 export declare class RepartidoresControlService {
     private repartidorRepo;
     private qrRepo;
@@ -16,6 +21,10 @@ export declare class RepartidoresControlService {
     estado(scope: any): Promise<{
         habilitado: boolean;
         preguntar: string;
+        modo_asignacion: any;
+        codigo_ticket: boolean;
+        hoja_ruta: boolean;
+        conteo_billetes: boolean;
     }>;
     private exigirHabilitado;
     private generarCodigoUnico;
@@ -58,6 +67,7 @@ export declare class RepartidoresControlService {
             efectivo: number;
         };
         ya_estaba: boolean;
+        cliente_telefono: any;
     } | {
         asignacion: any;
         repartidor: {
@@ -68,6 +78,7 @@ export declare class RepartidoresControlService {
             pedidos: number;
             efectivo: number;
         };
+        cliente_telefono: any;
         ya_estaba?: undefined;
     }>;
     private asignacionPendiente;

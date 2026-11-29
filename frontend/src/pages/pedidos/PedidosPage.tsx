@@ -30,6 +30,7 @@ const nextEstado: Record<string, string> = {
 };
 
 import { usePageHeader } from '../../store/pageHeader.store';
+import { useRepartidoresCtlStore } from '../../store/repartidoresCtl.store';
 
 export default function PedidosPage() {
   usePageHeader({ title: 'Pedidos', subtitle: 'Pedidos web y de mostrador', icon: ClipboardList });
@@ -237,7 +238,8 @@ export default function PedidosPage() {
       // Print ticket
       try {
         const { data: ticketData } = await ticketsApi.preview(data.venta);
-        if (ticketData.raw) printTicket(ticketData.raw, ticketData.ancho_papel, ticketData.fuente_familia, ticketData.fuente_tamano, resolveUploadUrl(ticketData.logo_url), ticketData.logo_posicion, ticketData.copias || 1, ticketData.modo_impresion);
+        const barras = useRepartidoresCtlStore.getState().codigoTicket ? data.venta?.folio : null;
+        if (ticketData.raw) printTicket(ticketData.raw, ticketData.ancho_papel, ticketData.fuente_familia, ticketData.fuente_tamano, resolveUploadUrl(ticketData.logo_url), ticketData.logo_posicion, ticketData.copias || 1, ticketData.modo_impresion, barras);
       } catch {}
 
       setShowCobrar(false);

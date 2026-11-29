@@ -67,6 +67,10 @@ __decorate([
     __metadata("design:type", Number)
 ], RepartidorLiquidacion.prototype, "diferencia", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], RepartidorLiquidacion.prototype, "conteo_json", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: true }),
     __metadata("design:type", Object)
 ], RepartidorLiquidacion.prototype, "notas", void 0);
