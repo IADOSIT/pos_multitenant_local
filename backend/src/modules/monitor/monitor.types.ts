@@ -59,3 +59,24 @@ export interface DeltaPantalla {
   ruta: string;
   desde: number;
 }
+
+/** Una fila por usuario para el indicador «En vivo» de la barra superior. */
+export interface UsuarioResumen {
+  usuario_id: number;
+  nombre: string;
+  rol: string;
+  empresa_id: number | null;
+  tienda_id: number | null;
+  /** Pantalla de su sesion mas reciente. */
+  pantalla: string;
+  movil: boolean;
+  sesiones: number;
+  conectado_desde: number;
+}
+
+export interface ResumenPresencia {
+  total_usuarios: number;
+  usuarios: UsuarioResumen[];
+  empresas: Record<number, string>;
+  tiendas: Record<number, string>;
+}

@@ -79,7 +79,7 @@ let RepartidoresControlService = class RepartidoresControlService {
         const cp = await this.configTienda(scope).catch(() => null);
         const modo = cp?.repartidores_modo_asignacion;
         return {
-            habilitado: cp?.repartidores_control_enabled === true && cp?.repartidores_activo !== false,
+            habilitado: cp?.repartidores_control_enabled === true,
             preguntar: cp?.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
             modo_asignacion: modo === 'despacho' || modo === 'ambos' ? modo : 'al_cobrar',
             codigo_ticket: cp?.repartidores_codigo_ticket === true,
@@ -92,7 +92,7 @@ let RepartidoresControlService = class RepartidoresControlService {
             throw new common_1.BadRequestException('Elige la tienda (arriba, en "Elegir tienda...") para usar Repartidores');
         }
         const cp = await this.configTienda(scope);
-        if (cp?.repartidores_control_enabled !== true || cp?.repartidores_activo === false) {
+        if (cp?.repartidores_control_enabled !== true) {
             throw new common_1.ForbiddenException('El control de repartidores no está habilitado para esta tienda');
         }
     }

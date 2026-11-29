@@ -84,6 +84,40 @@ let MonitorService = class MonitorService {
             total_tiendas: grupos.filter(g => g.tienda_id !== null).length,
         };
     }
+    resumenUsuarios(empresaId) {
+        const porUsuario = new Map();
+        for (const s of this.sesiones.values()) {
+            if (empresaId != null && s.empresa_id !== empresaId)
+                continue;
+            const previo = porUsuario.get(s.usuario_id);
+            if (previo) {
+                previo.sesiones += 1;
+                previo.conectado_desde = Math.min(previo.conectado_desde, s.conectado_desde);
+                if (s.pantalla_desde > previo._desde) {
+                    previo._desde = s.pantalla_desde;
+                    previo.pantalla = s.pantalla_actual;
+                    previo.tienda_id = s.tienda_id;
+                    previo.movil = s.dispositivo.movil;
+                }
+                continue;
+            }
+            porUsuario.set(s.usuario_id, {
+                usuario_id: s.usuario_id,
+                nombre: s.nombre,
+                rol: s.rol,
+                empresa_id: s.empresa_id ?? null,
+                tienda_id: s.tienda_id,
+                pantalla: s.pantalla_actual,
+                movil: s.dispositivo.movil,
+                sesiones: 1,
+                conectado_desde: s.conectado_desde,
+                _desde: s.pantalla_desde,
+            });
+        }
+        return [...porUsuario.values()]
+            .map(({ _desde, ...u }) => u)
+            .sort((a, b) => a.nombre.localeCompare(b.nombre));
+    }
 };
 exports.MonitorService = MonitorService;
 exports.MonitorService = MonitorService = __decorate([

@@ -31,14 +31,8 @@ export const DEPENDENCIAS_EMPRESA: Record<string, string[]> = {
 };
 
 // Llaves de config_pos (por tienda) que solo el superadmin puede mover.
-export const CONFIG_POS_SOLO_SUPERADMIN = [
-  'repartidores_control_enabled',
-  'repartidores_preguntar',
-  'repartidores_modo_asignacion',
-  'repartidores_codigo_ticket',
-  'repartidores_hoja_ruta',
-  'repartidores_conteo_billetes',
-];
+// Vacia: Repartidores lo prende directo el admin o el superadmin, sin doble paso.
+export const CONFIG_POS_SOLO_SUPERADMIN: string[] = [];
 
 export const NOMBRE_BANDERA: Record<string, string> = {
   servicios_enabled: 'Servicios y empleada que atiende',

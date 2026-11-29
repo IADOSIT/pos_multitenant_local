@@ -4,12 +4,21 @@ import {
 } from '@nestjs/websockets';
 import { Namespace, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { MonitorService } from './monitor.service';
 import { parseUserAgent } from './user-agent.util';
-import { IdentidadSesion } from './monitor.types';
+import { IdentidadSesion, ResumenPresencia } from './monitor.types';
 
 /** Room a la que se unen los superadmins que tienen el monitor abierto. */
 export const ROOM_MONITOR = 'monitor';
+/** Indicador «En vivo» de la barra superior: superadmin (todo) o admin/gerente (su empresa). */
+const ROOM_RESUMEN_TODO = 'resumen:todo';
+const PREFIJO_RESUMEN_EMPRESA = 'resumen:empresa:';
+/** Altas/bajas en rafaga (redeploy) se agrupan en un solo envio. */
+const RESUMEN_MS = 1500;
+/** Nombres de empresa/tienda: se refrescan cada 10 min. */
+const NOMBRES_TTL = 10 * 60 * 1000;
 
 // Con `namespace: '/presencia'`, Nest inyecta en @WebSocketServer() un Namespace
 // de socket.io, NO un Server (lo hace decorateWithNamespace, en
@@ -39,7 +48,13 @@ export class MonitorGateway implements OnGatewayConnection, OnGatewayDisconnect 
   constructor(
     private readonly monitor: MonitorService,
     private readonly jwt: JwtService,
+    @InjectDataSource() private readonly ds: DataSource,
   ) {}
+
+  private timerResumen: ReturnType<typeof setTimeout> | null = null;
+  private nombresEmpresa = new Map<number, string>();
+  private nombresTienda = new Map<number, string>();
+  private nombresDesde = 0;
 
   handleConnection(client: Socket) {
     const token = client.handshake.auth?.token;
@@ -65,18 +80,96 @@ export class MonitorGateway implements OnGatewayConnection, OnGatewayDisconnect 
 
     const sesion = this.monitor.alta(client.id, identidad, dispositivo, rutaInicial);
     this.emitirSiHayMonitores('presencia:alta', sesion);
+    this.programarResumen();
   }
 
   handleDisconnect(client: Socket) {
     const sesion = this.monitor.baja(client.id);
-    if (sesion) this.emitirSiHayMonitores('presencia:baja', { socket_id: client.id });
+    if (sesion) {
+      this.emitirSiHayMonitores('presencia:baja', { socket_id: client.id });
+      this.programarResumen();
+    }
   }
 
   @SubscribeMessage('pantalla')
   handlePantalla(@ConnectedSocket() client: Socket, @MessageBody() data: { ruta?: string }) {
     if (!data?.ruta) return;
     const delta = this.monitor.cambiarPantalla(client.id, data.ruta);
-    if (delta) this.emitirSiHayMonitores('presencia:pantalla', delta);
+    if (delta) {
+      this.emitirSiHayMonitores('presencia:pantalla', delta);
+      this.programarResumen();
+    }
+  }
+
+  // Indicador «En vivo» de la barra superior. El alcance sale de la sesion (JWT
+  // verificado): superadmin ve todo; admin y gerente, solo su empresa; el resto, nada.
+  @SubscribeMessage('resumen-join')
+  async handleResumenJoin(@ConnectedSocket() client: Socket) {
+    const room = this.roomResumen(client.id);
+    if (!room) return;
+    client.join(room);
+    client.emit('presencia:resumen', await this.resumen(room));
+  }
+
+  private roomResumen(socketId: string): string | null {
+    const sesion = this.monitor.getSesion(socketId);
+    if (!sesion) return null;
+    if (sesion.rol === 'superadmin') return ROOM_RESUMEN_TODO;
+    if ((sesion.rol === 'admin' || sesion.rol === 'manager') && sesion.empresa_id) {
+      return PREFIJO_RESUMEN_EMPRESA + sesion.empresa_id;
+    }
+    return null;
+  }
+
+  private programarResumen() {
+    if (this.timerResumen) return;
+    this.timerResumen = setTimeout(() => {
+      this.timerResumen = null;
+      this.difundirResumen().catch(() => { /* opcional: nunca tumba la presencia */ });
+    }, RESUMEN_MS);
+  }
+
+  private async difundirResumen() {
+    const rooms = roomsDelNamespace(this.server);
+    if (!rooms) return;
+    for (const [room, miembros] of rooms) {
+      if (!room.startsWith('resumen:') || !miembros?.size) continue;
+      this.server.to(room).emit('presencia:resumen', await this.resumen(room));
+    }
+  }
+
+  private async resumen(room: string): Promise<ResumenPresencia> {
+    const empresaId = room.startsWith(PREFIJO_RESUMEN_EMPRESA)
+      ? Number(room.slice(PREFIJO_RESUMEN_EMPRESA.length)) : null;
+    const usuarios = this.monitor.resumenUsuarios(empresaId);
+    await this.cargarNombres(usuarios.map(u => u.empresa_id), usuarios.map(u => u.tienda_id));
+    const empresas: Record<number, string> = {};
+    const tiendas: Record<number, string> = {};
+    for (const u of usuarios) {
+      if (u.empresa_id && this.nombresEmpresa.has(u.empresa_id)) empresas[u.empresa_id] = this.nombresEmpresa.get(u.empresa_id)!;
+      if (u.tienda_id && this.nombresTienda.has(u.tienda_id)) tiendas[u.tienda_id] = this.nombresTienda.get(u.tienda_id)!;
+    }
+    return { total_usuarios: usuarios.length, usuarios, empresas, tiendas };
+  }
+
+  private async cargarNombres(empresaIds: (number | null)[], tiendaIds: (number | null)[]) {
+    if (Date.now() - this.nombresDesde > NOMBRES_TTL) {
+      this.nombresEmpresa.clear();
+      this.nombresTienda.clear();
+      this.nombresDesde = Date.now();
+    }
+    const faltanE = [...new Set(empresaIds.filter((id): id is number => !!id && !this.nombresEmpresa.has(id)))];
+    const faltanT = [...new Set(tiendaIds.filter((id): id is number => !!id && !this.nombresTienda.has(id)))];
+    try {
+      if (faltanE.length) {
+        const filas = await this.ds.query(`SELECT id, nombre FROM empresas WHERE id IN (${faltanE.map(() => '?').join(',')})`, faltanE);
+        for (const f of filas) this.nombresEmpresa.set(Number(f.id), f.nombre);
+      }
+      if (faltanT.length) {
+        const filas = await this.ds.query(`SELECT id, nombre FROM tiendas WHERE id IN (${faltanT.map(() => '?').join(',')})`, faltanT);
+        for (const f of filas) this.nombresTienda.set(Number(f.id), f.nombre);
+      }
+    } catch { /* sin BD: se muestran sin nombre */ }
   }
 
   @SubscribeMessage('monitor-join')

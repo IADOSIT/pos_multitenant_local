@@ -2,16 +2,18 @@ import { NavLink } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import EstadoOffline from '../pos/EstadoOffline';
 import BotonAsistente from '../asistente/BotonAsistente';
+import EnVivoUsuarios from './EnVivoUsuarios';
 
 /**
  * Accesos fijos de la barra superior, iguales en todas las pantallas:
- * estado de conexión («En vivo» / sin internet / ventas por subir), asistente del
- * negocio (solo si está habilitado) y Ayuda / manual.
+ * «En vivo» (usuarios en línea por empresa y tienda), aviso de conexión (solo si no
+ * hay internet o quedan ventas por subir: se suben solas), asistente y Ayuda / manual.
  */
 export default function AccionesHeader({ compacto = false }: { compacto?: boolean }) {
   return (
     <div className="flex items-center gap-1.5 shrink-0">
-      <EstadoOffline siempre compacto={compacto} />
+      <EnVivoUsuarios compacto={compacto} />
+      <EstadoOffline compacto={compacto} />
       <BotonAsistente compacto={compacto} />
       <NavLink
         to="/ayuda"

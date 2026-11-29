@@ -253,7 +253,6 @@ export default function ConfiguracionPage() {
     caja_auto_enabled: false,
     caja_ocultar_ui: false,
     repartidores_control_enabled: false,
-    repartidores_activo: true,
     repartidores_preguntar: 'todas',
     repartidores_modo_asignacion: 'al_cobrar',
     repartidores_codigo_ticket: false,
@@ -522,7 +521,6 @@ export default function ConfiguracionPage() {
       caja_auto_enabled: cp.caja_auto_enabled || false,
       caja_ocultar_ui: cp.caja_ocultar_ui || false,
       repartidores_control_enabled: cp.repartidores_control_enabled === true,
-      repartidores_activo: cp.repartidores_activo !== false,
       repartidores_preguntar: cp.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
       repartidores_modo_asignacion: ['despacho', 'ambos'].includes(cp.repartidores_modo_asignacion) ? cp.repartidores_modo_asignacion : 'al_cobrar',
       repartidores_codigo_ticket: cp.repartidores_codigo_ticket === true,
@@ -603,7 +601,6 @@ export default function ConfiguracionPage() {
           caja_auto_enabled: form.caja_auto_enabled,
           caja_ocultar_ui: form.caja_ocultar_ui,
           repartidores_control_enabled: form.repartidores_control_enabled,
-          repartidores_activo: form.repartidores_activo,
           repartidores_preguntar: form.repartidores_preguntar,
           repartidores_modo_asignacion: form.repartidores_modo_asignacion,
           repartidores_codigo_ticket: form.repartidores_codigo_ticket,
@@ -693,7 +690,7 @@ export default function ConfiguracionPage() {
       modo_servicio: 'autoservicio', pos_layout: 'restaurante', tipo_cobro_mesa: 'post_pago', num_mesas: 20, self_order_enabled: false, self_order_url: '', habilitar_cuenta_abierta: false, mostrar_so_pendiente_en_pos: false, devoluciones_enabled: false, devoluciones_rol: 'admin', notas_por_item: false, notas_rapidas: '', notas_pedido_enabled: false, datos_envio_enabled: false, cliente_venta_enabled: false, en_sitio_visible: true, para_llevar_visible: true, pos_stock_badge_enabled: false, escaner_habilitado: false, cajero_dashboard_enabled: false, precuenta_enabled: false, cantidades_rapidas: '10,25,50,100', whatsapp_enabled: false, whatsapp_phone: '', whatsapp_token: '',
       impresora_modelo: '', impresora_ancho: 80, impresora_auto_print: false, impresora_copias: 1,
       caja_auto_enabled: false, caja_ocultar_ui: false,
-      repartidores_control_enabled: false, repartidores_activo: true, repartidores_preguntar: 'todas',
+      repartidores_control_enabled: false, repartidores_preguntar: 'todas',
       repartidores_modo_asignacion: 'al_cobrar', repartidores_codigo_ticket: false, repartidores_hoja_ruta: false, repartidores_conteo_billetes: false,
       dashboard_ventas_enabled: true, dashboard_selforder_enabled: true,
       dashboard_categorias_enabled: false, dashboard_drill_down_enabled: false,
@@ -1503,67 +1500,6 @@ export default function ConfiguracionPage() {
                     <p className="text-xs text-slate-500">Los cajeros/meseros no ven la opción Caja en el sidebar</p>
                   </div>
                 </label>
-              </div>
-
-              {/* ── Sección Control de Repartidores (por tienda, solo superadmin) ── */}
-              <div className="card space-y-3">
-                <h3 className="font-bold text-sm flex items-center gap-2"><Bike size={16} className="text-amber-400" /> Control de Repartidores</h3>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" checked={form.repartidores_control_enabled}
-                    onChange={(e) => setForm({ ...form, repartidores_control_enabled: e.target.checked })}
-                    className="w-5 h-5 accent-iados-primary" />
-                  <div>
-                    <span className="text-sm font-medium">Activar control y liquidación de repartidores en esta tienda</span>
-                    <p className="text-xs text-slate-500">
-                      Después de cobrar, la caja pregunta qué repartidor lleva el pedido (se escanea el QR de su gafete).
-                      Aparece la opción «Repartidores» en el menú: cuánto debe cada uno, liquidaciones e historial.
-                      El cobro no cambia y las demás tiendas no ven nada.
-                    </p>
-                  </div>
-                </label>
-                {form.repartidores_control_enabled && (
-                  <div className="pl-8 space-y-2">
-                    <span className="text-xs text-slate-400 block">¿En qué ventas preguntar por el repartidor?</span>
-                    {([
-                      ['todas', 'En todas las ventas', 'Si el pedido no sale a domicilio, el cajero oprime Esc o «Sin repartidor».'],
-                      ['para_llevar', 'Solo en ventas «Para llevar»', 'Las ventas «En sitio» se cobran como siempre, sin preguntar.'],
-                    ] as const).map(([valor, titulo, desc]) => (
-                      <label key={valor} className="flex items-start gap-3 cursor-pointer">
-                        <input type="radio" name="repartidores_preguntar" value={valor}
-                          checked={form.repartidores_preguntar === valor}
-                          onChange={() => setForm({ ...form, repartidores_preguntar: valor })}
-                          className="w-4 h-4 mt-0.5 accent-iados-primary" />
-                        <div>
-                          <span className="text-sm">{titulo}</span>
-                          <p className="text-xs text-slate-500">{desc}</p>
-                        </div>
-                      </label>
-                    ))}
-                    <span className="text-xs text-slate-400 block pt-2">¿Cómo se asigna el pedido al repartidor?</span>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {([
-                        ['al_cobrar', 'Al cobrar', 'La caja pregunta quién lo lleva.'],
-                        ['despacho', 'En despacho', 'Se cobra sin preguntar; luego se escanea el gafete y los tickets.'],
-                        ['ambos', 'Ambos', 'Se puede elegir al cobrar o despachar después.'],
-                      ] as const).map(([valor, titulo, desc]) => (
-                        <button key={valor} type="button"
-                          onClick={() => setForm({ ...form, repartidores_modo_asignacion: valor, ...(valor !== 'al_cobrar' ? { repartidores_codigo_ticket: true } : {}) })}
-                          className={`text-left p-2.5 rounded-xl border-2 ${form.repartidores_modo_asignacion === valor ? 'border-iados-primary bg-iados-primary/10' : 'border-iados-border/60'}`}>
-                          <span className="block text-sm font-semibold text-iados-text">{titulo}</span>
-                          <span className="block text-xs text-iados-sub">{desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <Interruptor activo={form.repartidores_codigo_ticket} onCambio={(v) => setForm({ ...form, repartidores_codigo_ticket: v })}
-                      deshabilitado={form.repartidores_modo_asignacion !== 'al_cobrar'}
-                      etiqueta="Código de barras en el ticket"
-                      descripcion={form.repartidores_modo_asignacion !== 'al_cobrar' ? 'Necesario para despachar: el ticket se escanea.' : 'Permite escanear el ticket para asignarlo o buscarlo.'} />
-                    <Interruptor activo={form.repartidores_hoja_ruta} onCambio={(v) => setForm({ ...form, repartidores_hoja_ruta: v })}
-                      etiqueta="Imprimir hoja de ruta" descripcion="Al terminar el despacho se imprime la lista de pedidos con dirección, teléfono y cuánto cobrar." />
-                    <Interruptor activo={form.repartidores_conteo_billetes} onCambio={(v) => setForm({ ...form, repartidores_conteo_billetes: v })}
-                      etiqueta="Liquidar contando billetes" descripcion="Al liquidar se cuenta el efectivo por denominación y se ve al instante si falta o sobra." />
-                  </div>
-                )}
               </div>
 
               {/* ── Sección Dashboard ── */}
@@ -2958,34 +2894,67 @@ export default function ConfiguracionPage() {
                 </div>
               )}
 
-              {/* Seccion: Repartidores (el superadmin habilita el modulo; el admin lo prende o apaga) */}
-              {form.repartidores_control_enabled && (
-                <>
-                  <SectionHeader id="repartidores" icon={Bike} title="Repartidores" />
-                  {expandedSection === 'repartidores' && (
-                    <div className="card space-y-3">
-                      <div className="flex items-start justify-between py-1">
-                        <div className="flex-1 pr-4">
-                          <span className="text-sm font-medium">Usar Repartidores en esta tienda</span>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Encendido: aparece «Repartidores» en el menú lateral y la caja pregunta quién lleva el pedido.
-                            Apagado: desaparece del menú y se cobra sin preguntar. Lo registrado no se borra.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setForm({ ...form, repartidores_activo: !form.repartidores_activo })}
-                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
-                            form.repartidores_activo ? 'bg-iados-primary' : 'bg-slate-600'
-                          }`}
-                        >
-                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.repartidores_activo ? 'translate-x-6' : 'translate-x-1'}`} />
-                        </button>
+              {/* Seccion: Repartidores — la prende el admin o el superadmin, un solo paso */}
+              <SectionHeader id="repartidores" icon={Bike} title="Repartidores" />
+              {expandedSection === 'repartidores' && (
+                  <div className="card space-y-3">
+                    <label className="flex items-center gap-3 cursor-pointer">
+                      <input type="checkbox" checked={form.repartidores_control_enabled}
+                        onChange={(e) => setForm({ ...form, repartidores_control_enabled: e.target.checked })}
+                        className="w-5 h-5 accent-iados-primary" />
+                      <div>
+                        <span className="text-sm font-medium">Activar control y liquidación de repartidores en esta tienda</span>
+                        <p className="text-xs text-slate-500">
+                          Después de cobrar, la caja pregunta qué repartidor lleva el pedido (se escanea el QR de su gafete).
+                          Aparece la opción «Repartidores» en el menú: cuánto debe cada uno, liquidaciones e historial.
+                          El cobro no cambia y las demás tiendas no ven nada.
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500">Recuerda oprimir «Guardar» arriba.</p>
-                    </div>
-                  )}
-                </>
+                    </label>
+                    {form.repartidores_control_enabled && (
+                      <div className="pl-8 space-y-2">
+                        <span className="text-xs text-slate-400 block">¿En qué ventas preguntar por el repartidor?</span>
+                        {([
+                          ['todas', 'En todas las ventas', 'Si el pedido no sale a domicilio, el cajero oprime Esc o «Sin repartidor».'],
+                          ['para_llevar', 'Solo en ventas «Para llevar»', 'Las ventas «En sitio» se cobran como siempre, sin preguntar.'],
+                        ] as const).map(([valor, titulo, desc]) => (
+                          <label key={valor} className="flex items-start gap-3 cursor-pointer">
+                            <input type="radio" name="repartidores_preguntar" value={valor}
+                              checked={form.repartidores_preguntar === valor}
+                              onChange={() => setForm({ ...form, repartidores_preguntar: valor })}
+                              className="w-4 h-4 mt-0.5 accent-iados-primary" />
+                            <div>
+                              <span className="text-sm">{titulo}</span>
+                              <p className="text-xs text-slate-500">{desc}</p>
+                            </div>
+                          </label>
+                        ))}
+                        <span className="text-xs text-slate-400 block pt-2">¿Cómo se asigna el pedido al repartidor?</span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {([
+                            ['al_cobrar', 'Al cobrar', 'La caja pregunta quién lo lleva.'],
+                            ['despacho', 'En despacho', 'Se cobra sin preguntar; luego se escanea el gafete y los tickets.'],
+                            ['ambos', 'Ambos', 'Se puede elegir al cobrar o despachar después.'],
+                          ] as const).map(([valor, titulo, desc]) => (
+                            <button key={valor} type="button"
+                              onClick={() => setForm({ ...form, repartidores_modo_asignacion: valor, ...(valor !== 'al_cobrar' ? { repartidores_codigo_ticket: true } : {}) })}
+                              className={`text-left p-2.5 rounded-xl border-2 ${form.repartidores_modo_asignacion === valor ? 'border-iados-primary bg-iados-primary/10' : 'border-iados-border/60'}`}>
+                              <span className="block text-sm font-semibold text-iados-text">{titulo}</span>
+                              <span className="block text-xs text-iados-sub">{desc}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <Interruptor activo={form.repartidores_codigo_ticket} onCambio={(v) => setForm({ ...form, repartidores_codigo_ticket: v })}
+                          deshabilitado={form.repartidores_modo_asignacion !== 'al_cobrar'}
+                          etiqueta="Código de barras en el ticket"
+                          descripcion={form.repartidores_modo_asignacion !== 'al_cobrar' ? 'Necesario para despachar: el ticket se escanea.' : 'Permite escanear el ticket para asignarlo o buscarlo.'} />
+                        <Interruptor activo={form.repartidores_hoja_ruta} onCambio={(v) => setForm({ ...form, repartidores_hoja_ruta: v })}
+                          etiqueta="Imprimir hoja de ruta" descripcion="Al terminar el despacho se imprime la lista de pedidos con dirección, teléfono y cuánto cobrar." />
+                        <Interruptor activo={form.repartidores_conteo_billetes} onCambio={(v) => setForm({ ...form, repartidores_conteo_billetes: v })}
+                          etiqueta="Liquidar contando billetes" descripcion="Al liquidar se cuenta el efectivo por denominación y se ve al instante si falta o sobra." />
+                      </div>
+                    )}
+                  </div>
               )}
 
               {/* Seccion: Modo POS */}
