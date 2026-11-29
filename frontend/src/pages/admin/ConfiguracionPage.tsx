@@ -253,6 +253,7 @@ export default function ConfiguracionPage() {
     caja_auto_enabled: false,
     caja_ocultar_ui: false,
     repartidores_control_enabled: false,
+    repartidores_activo: true,
     repartidores_preguntar: 'todas',
     repartidores_modo_asignacion: 'al_cobrar',
     repartidores_codigo_ticket: false,
@@ -521,6 +522,7 @@ export default function ConfiguracionPage() {
       caja_auto_enabled: cp.caja_auto_enabled || false,
       caja_ocultar_ui: cp.caja_ocultar_ui || false,
       repartidores_control_enabled: cp.repartidores_control_enabled === true,
+      repartidores_activo: cp.repartidores_activo !== false,
       repartidores_preguntar: cp.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
       repartidores_modo_asignacion: ['despacho', 'ambos'].includes(cp.repartidores_modo_asignacion) ? cp.repartidores_modo_asignacion : 'al_cobrar',
       repartidores_codigo_ticket: cp.repartidores_codigo_ticket === true,
@@ -601,6 +603,7 @@ export default function ConfiguracionPage() {
           caja_auto_enabled: form.caja_auto_enabled,
           caja_ocultar_ui: form.caja_ocultar_ui,
           repartidores_control_enabled: form.repartidores_control_enabled,
+          repartidores_activo: form.repartidores_activo,
           repartidores_preguntar: form.repartidores_preguntar,
           repartidores_modo_asignacion: form.repartidores_modo_asignacion,
           repartidores_codigo_ticket: form.repartidores_codigo_ticket,
@@ -642,6 +645,7 @@ export default function ConfiguracionPage() {
       } else {
         await tiendasApi.update(selected.id, payload);
         toast.success('Configuracion guardada');
+        window.dispatchEvent(new Event('tienda-config:cambio'));
         // Sincroniza el cache de layout del POS de ESTA tienda para que el cambio de
         // modalidad (restaurante/retail) se refleje al instante al abrir el POS, sin
         // esperar la revalidación en segundo plano del PosSwitcher.
@@ -689,7 +693,7 @@ export default function ConfiguracionPage() {
       modo_servicio: 'autoservicio', pos_layout: 'restaurante', tipo_cobro_mesa: 'post_pago', num_mesas: 20, self_order_enabled: false, self_order_url: '', habilitar_cuenta_abierta: false, mostrar_so_pendiente_en_pos: false, devoluciones_enabled: false, devoluciones_rol: 'admin', notas_por_item: false, notas_rapidas: '', notas_pedido_enabled: false, datos_envio_enabled: false, cliente_venta_enabled: false, en_sitio_visible: true, para_llevar_visible: true, pos_stock_badge_enabled: false, escaner_habilitado: false, cajero_dashboard_enabled: false, precuenta_enabled: false, cantidades_rapidas: '10,25,50,100', whatsapp_enabled: false, whatsapp_phone: '', whatsapp_token: '',
       impresora_modelo: '', impresora_ancho: 80, impresora_auto_print: false, impresora_copias: 1,
       caja_auto_enabled: false, caja_ocultar_ui: false,
-      repartidores_control_enabled: false, repartidores_preguntar: 'todas',
+      repartidores_control_enabled: false, repartidores_activo: true, repartidores_preguntar: 'todas',
       repartidores_modo_asignacion: 'al_cobrar', repartidores_codigo_ticket: false, repartidores_hoja_ruta: false, repartidores_conteo_billetes: false,
       dashboard_ventas_enabled: true, dashboard_selforder_enabled: true,
       dashboard_categorias_enabled: false, dashboard_drill_down_enabled: false,
@@ -2952,6 +2956,36 @@ export default function ConfiguracionPage() {
                     )}
                   </div>
                 </div>
+              )}
+
+              {/* Seccion: Repartidores (el superadmin habilita el modulo; el admin lo prende o apaga) */}
+              {form.repartidores_control_enabled && (
+                <>
+                  <SectionHeader id="repartidores" icon={Bike} title="Repartidores" />
+                  {expandedSection === 'repartidores' && (
+                    <div className="card space-y-3">
+                      <div className="flex items-start justify-between py-1">
+                        <div className="flex-1 pr-4">
+                          <span className="text-sm font-medium">Usar Repartidores en esta tienda</span>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Encendido: aparece «Repartidores» en el menú lateral y la caja pregunta quién lleva el pedido.
+                            Apagado: desaparece del menú y se cobra sin preguntar. Lo registrado no se borra.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setForm({ ...form, repartidores_activo: !form.repartidores_activo })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${
+                            form.repartidores_activo ? 'bg-iados-primary' : 'bg-slate-600'
+                          }`}
+                        >
+                          <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${form.repartidores_activo ? 'translate-x-6' : 'translate-x-1'}`} />
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-500">Recuerda oprimir «Guardar» arriba.</p>
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Seccion: Modo POS */}

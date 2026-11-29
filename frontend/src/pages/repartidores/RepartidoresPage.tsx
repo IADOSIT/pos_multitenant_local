@@ -94,8 +94,14 @@ function imprimirLiquidacion(liq: any) {
   printTicket(l.join('\n'), cfg.ancho_papel, cfg.fuente_familia, cfg.fuente_tamano, null, cfg.logo_posicion, 1, cfg.modo_impresion);
 }
 
-// ── Gafetes QR (hoja carta, recortables) ───────────────────────────────
-async function imprimirGafetes(reps: RepCatalogo[], empresa: string) {
+// ── Gafetes QR: hoja carta (láser/inyección, recortables) o impresora de tickets ──
+type FormatoGafete = 'carta' | 'ticket';
+const CLAVE_FORMATO_GAFETE = 'pos_gafete_formato';
+function formatoGafeteGuardado(): FormatoGafete {
+  try { return localStorage.getItem(CLAVE_FORMATO_GAFETE) === 'ticket' ? 'ticket' : 'carta'; } catch { return 'carta'; }
+}
+
+async function imprimirGafetes(reps: RepCatalogo[], empresa: string, formato: FormatoGafete = 'carta') {
   if (!reps.length) return;
   const ventana = window.open('', '_blank');
   if (!ventana) { toast.error('El navegador bloqueó la ventana de impresión: permite ventanas emergentes'); return; }
@@ -105,8 +111,28 @@ async function imprimirGafetes(reps: RepCatalogo[], empresa: string) {
     tarjetas.push(`<div class="g"><div class="e">${esc(empresa)}</div><div class="t">REPARTIDOR</div>
       <img src="${qr}" alt=""><div class="n">${esc(r.nombre)}</div><div class="c">${esc(r.codigo)}</div></div>`);
   }
-  ventana.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gafetes de repartidores</title>
-    <style>
+  const boton = `<div class="b"><button onclick="window.print()" style="background:#1e40af;color:#fff;padding:10px 18px;border:0;border-radius:8px;font-size:14px;cursor:pointer">Imprimir</button>`;
+  let estilos: string;
+  let cuerpo: string;
+  if (formato === 'ticket') {
+    // Una tira por gafete en el ancho del papel configurado en Tickets (58 u 80 mm).
+    const ancho = Number((configTicketCache() || {}).ancho_papel) === 58 ? 58 : 80;
+    const qrMm = ancho === 58 ? 40 : 52;
+    estilos = `
+      @page{size:${ancho}mm auto;margin:0}
+      *{box-sizing:border-box} body{font-family:Arial,sans-serif;margin:0;padding:0;color:#000}
+      .g{width:${ancho}mm;padding:3mm 3mm 5mm;display:flex;flex-direction:column;align-items:center;text-align:center;border-bottom:1px dashed #000;break-after:page;page-break-after:always}
+      .g:last-child{break-after:auto;page-break-after:auto}
+      .e{font-size:11pt;font-weight:bold;line-height:1.15}
+      .t{font-size:8pt;letter-spacing:.2em;margin:1mm 0 2mm}
+      img{width:${qrMm}mm;height:${qrMm}mm}
+      .n{font-size:14pt;font-weight:bold;margin-top:2mm;line-height:1.15;word-break:break-word}
+      .c{font-family:Consolas,monospace;font-size:12pt;letter-spacing:.12em;margin-top:1mm}
+      .b{padding:10px;font-size:13px;color:#475569} @media print{.b{display:none}}`;
+    cuerpo = `${boton}<span style="margin-left:12px">Elige tu impresora de tickets. Sale un gafete por tira.</span></div>${tarjetas.join('')}`;
+  } else {
+    estilos = `
+      @page{size:letter;margin:8mm}
       *{box-sizing:border-box} body{font-family:Arial,sans-serif;margin:0;padding:12mm;color:#0f172a}
       .hoja{display:flex;flex-wrap:wrap;gap:6mm}
       .g{width:54mm;height:86mm;border:1px dashed #94a3b8;border-radius:3mm;padding:4mm;display:flex;flex-direction:column;align-items:center;text-align:center;break-inside:avoid}
@@ -115,11 +141,12 @@ async function imprimirGafetes(reps: RepCatalogo[], empresa: string) {
       img{width:40mm;height:40mm}
       .n{font-size:12pt;font-weight:bold;margin-top:3mm;line-height:1.15;word-break:break-word}
       .c{font-family:Consolas,monospace;font-size:10pt;letter-spacing:.12em;margin-top:auto}
-      .b{margin-bottom:8mm} @media print{.b{display:none} body{padding:6mm}}
-    </style></head><body>
-    <div class="b"><button onclick="window.print()" style="background:#1e40af;color:#fff;padding:10px 18px;border:0;border-radius:8px;font-size:14px;cursor:pointer">Imprimir</button>
-    <span style="margin-left:12px;color:#475569;font-size:13px">Recorta por la línea punteada. El código de abajo sirve si el QR no lee.</span></div>
-    <div class="hoja">${tarjetas.join('')}</div></body></html>`);
+      .b{margin-bottom:8mm} @media print{.b{display:none} body{padding:0}}`;
+    cuerpo = `${boton}<span style="margin-left:12px;color:#475569;font-size:13px">Hoja tamaño carta. Recorta por la línea punteada. El código de abajo sirve si el QR no lee.</span></div>
+    <div class="hoja">${tarjetas.join('')}</div>`;
+  }
+  ventana.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gafetes de repartidores</title>
+    <style>${estilos}</style></head><body>${cuerpo}</body></html>`);
   ventana.document.close();
 }
 
@@ -923,6 +950,11 @@ function Catalogo({ puedeEditar, empresa }: { puedeEditar: boolean; empresa: str
   };
 
   const activos = reps.filter((r) => r.activo);
+  const [formatoGafete, setFormatoGafete] = useState<FormatoGafete>(formatoGafeteGuardado);
+  const elegirFormato = (f: FormatoGafete) => {
+    setFormatoGafete(f);
+    try { localStorage.setItem(CLAVE_FORMATO_GAFETE, f); } catch { /* sin almacenamiento */ }
+  };
 
   return (
     <div className="space-y-4">
@@ -948,9 +980,18 @@ function Catalogo({ puedeEditar, empresa }: { puedeEditar: boolean; empresa: str
 
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-slate-200">{reps.length} repartidor(es)</h3>
-        <button onClick={() => imprimirGafetes(activos, empresa)} disabled={!activos.length} className="btn-secondary flex items-center gap-2 text-sm">
-          <Printer size={14} /> Imprimir gafetes de todos los activos
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Gafetes en:</span>
+          <div className="flex rounded-lg border border-slate-700 overflow-hidden text-xs">
+            {([['ticket', 'Impresora de tickets'], ['carta', 'Hoja carta (láser)']] as [FormatoGafete, string][]).map(([id, txt]) => (
+              <button key={id} type="button" onClick={() => elegirFormato(id)}
+                className={`px-3 py-1.5 ${formatoGafete === id ? 'bg-iados-primary text-white' : 'text-slate-400 hover:bg-iados-card'}`}>{txt}</button>
+            ))}
+          </div>
+          <button onClick={() => imprimirGafetes(activos, empresa, formatoGafete)} disabled={!activos.length} className="btn-secondary flex items-center gap-2 text-sm">
+            <Printer size={14} /> Imprimir gafetes de todos los activos
+          </button>
+        </div>
       </div>
 
       <div className="card p-0 overflow-x-auto">
@@ -993,7 +1034,7 @@ function Catalogo({ puedeEditar, empresa }: { puedeEditar: boolean; empresa: str
                       </>
                     ) : (
                       <>
-                        <button onClick={() => imprimirGafetes([r], empresa)} className="p-2 rounded-lg hover:bg-iados-card" title="Imprimir gafete"><QrCode size={16} /></button>
+                        <button onClick={() => imprimirGafetes([r], empresa, formatoGafete)} className="p-2 rounded-lg hover:bg-iados-card" title="Imprimir gafete"><QrCode size={16} /></button>
                         {puedeEditar && (
                           <>
                             <button onClick={() => setEditando({ id: r.id, nombre: r.nombre, telefono: r.telefono || '' })} className="p-2 rounded-lg hover:bg-iados-card text-xs" title="Editar">Editar</button>

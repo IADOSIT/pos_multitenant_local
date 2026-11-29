@@ -18,13 +18,12 @@ import toast from 'react-hot-toast';
 import CartPanel from '../../components/pos/CartPanel';
 import { useAgregarServicio } from '../../components/pos/ServiciosPOS';
 import PayModal from '../../components/pos/PayModal';
-import EstadoOffline from '../../components/pos/EstadoOffline';
-import BotonAsistente from '../../components/asistente/BotonAsistente';
+import AccionesHeader from '../../components/layout/AccionesHeader';
 import AbrirCuentaModal from '../../components/pos/AbrirCuentaModal';
 import DevolucionBuscarModal from '../../components/pos/DevolucionBuscarModal';
 import DevolucionModal from '../../components/pos/DevolucionModal';
 import ApartadosPanel from '../../components/pos/ApartadosPanel';
-import { Search, ShoppingBag, Wifi, WifiOff, CreditCard, X, Clock, RefreshCw, Trash2, Minus, Plus, FileText, RotateCcw, PackageSearch, Banknote } from 'lucide-react';
+import { Search, ShoppingBag, CreditCard, X, Clock, RefreshCw, Trash2, Minus, Plus, FileText, RotateCcw, PackageSearch, Banknote } from 'lucide-react';
 import PinConfirmModal from '../../components/ui/PinConfirmModal';
 
 // El catalogo captura `unidad` como texto libre, asi que llega escrito de varias
@@ -908,14 +907,12 @@ export default function POSPage() {
             </button>
           )}
 
-          {/* Asistente del negocio (solo si el superadmin lo habilitó; en móvil va en la barra superior) */}
+          {/* En vivo + asistente + ayuda (en móvil van en la barra superior) */}
           <div className="hidden md:flex shrink-0">
-            <BotonAsistente />
+            <AccionesHeader />
           </div>
 
           <div className="flex items-center gap-1 text-xs text-slate-400">
-            {isOnline ? <Wifi size={16} className="text-green-400" /> : <WifiOff size={16} className="text-red-400" />}
-            <EstadoOffline />
             {modoServicio === 'mesa' && (
               <span className="ml-1 px-2 py-0.5 bg-iados-primary/30 text-iados-accent rounded text-xs">Mesa</span>
             )}

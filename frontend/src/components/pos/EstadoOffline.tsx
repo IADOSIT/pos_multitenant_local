@@ -6,12 +6,12 @@ import { offlineActions, OfflineVenta } from '../../store/offline.store';
 import { hayConexion } from '../../api/conexion';
 
 /**
- * Semaforo de conexion del POS.
+ * Semaforo de conexion.
  *
- * Solo aparece cuando hace falta: sin internet, o con ventas todavia sin subir.
- * Con todo en orden y en linea no estorba la pantalla de venta.
+ * Por omision solo aparece cuando hace falta: sin internet, o con ventas todavia sin subir.
+ * Con `siempre` (barra superior) tambien muestra «En vivo» en verde cuando todo esta en orden.
  */
-export default function EstadoOffline() {
+export default function EstadoOffline({ siempre = false, compacto = false }: { siempre?: boolean; compacto?: boolean }) {
   const online = useSyncStore((s) => s.online);
   const pendientes = useSyncStore((s) => s.pendientes);
   const sincronizando = useSyncStore((s) => s.sincronizando);
@@ -27,13 +27,18 @@ export default function EstadoOffline() {
     offlineActions.listarRecientes(50).then(setLista);
   }, [abierto, pendientes, sincronizando]);
 
-  if (online && pendientes === 0) return null;
+  const enVivo = online && pendientes === 0;
+  if (enVivo && !siempre) return null;
 
-  const color = !online
+  const color = enVivo
+    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+    : !online
     ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
     : 'bg-blue-500/15 text-blue-300 border-blue-500/40';
 
-  const etiqueta = !online
+  const etiqueta = enVivo
+    ? 'En vivo'
+    : !online
     ? (pendientes ? `Sin internet · ${pendientes} en cola` : 'Sin internet')
     : (sincronizando ? `Subiendo ${pendientes}…` : `${pendientes} venta(s) por subir`);
 
@@ -50,10 +55,12 @@ export default function EstadoOffline() {
     <>
       <button
         onClick={() => setAbierto(true)}
-        title="Estado de la conexión y ventas en cola"
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium ${color}`}
+        title={enVivo ? 'Conectado al servidor: las ventas se guardan al momento' : 'Estado de la conexión y ventas en cola'}
+        className={`${compacto ? 'h-8 px-2' : 'h-9 px-2.5'} flex items-center gap-1.5 rounded-lg border text-xs font-medium shrink-0 ${color}`}
       >
-        {sincronizando
+        {enVivo
+          ? <span className="relative flex w-2.5 h-2.5"><span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping motion-reduce:hidden" /><span className="relative inline-flex w-2.5 h-2.5 rounded-full bg-emerald-400" /></span>
+          : sincronizando
           ? <Loader2 size={14} className="animate-spin" />
           : online ? <UploadCloud size={14} /> : <CloudOff size={14} />}
         <span className="hidden sm:inline">{etiqueta}</span>

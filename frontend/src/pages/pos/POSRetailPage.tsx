@@ -9,9 +9,8 @@ import { useConexion } from '../../api/conexion';
 import { Producto } from '../../types';
 import { money } from '../../utils/money';
 import PayModal from '../../components/pos/PayModal';
-import EstadoOffline from '../../components/pos/EstadoOffline';
 import { useAgregarServicio, ClienteServicioChip, EtiquetaServicio } from '../../components/pos/ServiciosPOS';
-import BotonAsistente from '../../components/asistente/BotonAsistente';
+import AccionesHeader from '../../components/layout/AccionesHeader';
 import { Minus, Plus, Trash2, ShoppingCart, ScanLine, HelpCircle, Keyboard, X, FilePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -351,11 +350,10 @@ export default function POSRetailPage() {
               </div>
             )}
           </div>
-          {/* Asistente del negocio (solo si el superadmin lo habilitó; en móvil va en la barra superior) */}
+          {/* En vivo + asistente + ayuda (en móvil van en la barra superior) */}
           <div className="hidden md:flex shrink-0">
-            <BotonAsistente />
+            <AccionesHeader />
           </div>
-          <EstadoOffline />
           <button onClick={() => setShowHelp(true)} title="Atajos de teclado (Alt+H)"
             className="shrink-0 w-11 h-11 rounded-xl bg-iados-card border border-slate-600 text-slate-300 hover:text-white hover:border-iados-primary flex items-center justify-center">
             <HelpCircle size={20} />

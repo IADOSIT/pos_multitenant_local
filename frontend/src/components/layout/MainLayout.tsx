@@ -20,7 +20,6 @@ import AvisoSincronizar from './AvisoSincronizar';
 import ViewAsBanner from './ViewAsBanner';
 import LockScreen from '../ui/LockScreen';
 import TecladoPantalla from '../ui/TecladoPantalla';
-import EstadoOffline from '../pos/EstadoOffline';
 import { iniciarSincronizacion } from '../../store/sync.store';
 import { iniciarVigilanciaConexion } from '../../api/conexion';
 import { useTecladoStore, tecladoHabilitado } from '../../store/teclado.store';
@@ -30,7 +29,7 @@ import AsignarRepartidorModal from '../pos/AsignarRepartidorModal';
 import { useRepartidoresCtlStore } from '../../store/repartidoresCtl.store';
 import { useThemeStore } from '../../store/theme.store';
 import { useServiciosStore } from '../../store/servicios.store';
-import BotonAsistente from '../asistente/BotonAsistente';
+import AccionesHeader from './AccionesHeader';
 import { useAsistenteIaStore } from '../../store/asistenteIa.store';
 
 // El panel del asistente se descarga solo si la empresa/tienda lo tiene encendido y se abre.
@@ -166,7 +165,8 @@ export default function MainLayout() {
       setTieneMesas(hay);
       try { localStorage.setItem(claveMesas, hay ? '1' : '0'); } catch { /* sin almacenamiento */ }
     }).catch(() => { /* sin red: se queda lo ultimo conocido */ });
-    if (tiendaCtxId) {
+    if (!tiendaCtxId) return;
+    const cargarCfgTienda = () => {
       import('../../api/endpoints').then(({ tiendasApi }) => {
         tiendasApi.get(tiendaCtxId).then(({ data }) => {
           const cp = data?.config_pos || {};
@@ -179,7 +179,11 @@ export default function MainLayout() {
           useRepartidoresCtlStore.getState().setDesdeConfig(cp);
         }).catch(() => {});
       });
-    }
+    };
+    cargarCfgTienda();
+    // Al guardar la configuración de la tienda, el menú lateral se actualiza sin recargar.
+    window.addEventListener('tienda-config:cambio', cargarCfgTienda);
+    return () => window.removeEventListener('tienda-config:cambio', cargarCfgTienda);
   }, [tiendaCtxId]);
 
   // Asistente del negocio: apagado hasta que el servidor confirme que esta empresa/tienda
@@ -483,8 +487,7 @@ export default function MainLayout() {
           <span className="font-bold text-sm">{brandNombre}</span>
         </div>
         <div className="flex items-center gap-1">
-          <BotonAsistente compacto />
-          <EstadoOffline />
+          <AccionesHeader compacto />
           <button onClick={toggleTeclado} title="Teclado en pantalla" className={`p-1 ${tecladoActivo ? 'text-blue-400' : 'text-slate-400'}`}><Keyboard size={20} /></button>
           <button onClick={lock} className="p-1 text-slate-400 hover:text-yellow-400"><Lock size={20} /></button>
           <button onClick={handleLogout} className="p-1 text-slate-400 hover:text-red-400"><LogOut size={20} /></button>

@@ -191,6 +191,19 @@ export function iniciarVigilanciaConexion(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !servidorVivo) latir();
   });
+
+  // Vigia del indicador «En vivo»: sin peticiones de la pantalla nadie se enteraba de
+  // que el servidor se cayo. Cada 30 s (solo con la pestaña visible y en linea) un
+  // latido; hacen falta DOS fallidos seguidos para darlo por caido, asi un instante
+  // lento del VPS no manda la tienda a modo sin internet.
+  let fallosVigia = 0;
+  setInterval(async () => {
+    if (document.visibilityState !== 'visible' || !servidorVivo || !hayRed()) { fallosVigia = 0; return; }
+    const vivo = await latir();
+    if (vivo) { fallosVigia = 0; return; }
+    fallosVigia += 1;
+    if (fallosVigia >= 2 && servidorVivo) { fallosVigia = 0; cambiarEstado(false); }
+  }, 30000);
 }
 
 /**

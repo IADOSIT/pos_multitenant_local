@@ -31,7 +31,7 @@ export const useRepartidoresCtlStore = create<RepartidoresCtlState>((set) => ({
   ...APAGADO,
   setDesdeConfig: (cp) => {
     const modo = cp?.repartidores_modo_asignacion;
-    const habilitado = cp?.repartidores_control_enabled === true;
+    const habilitado = cp?.repartidores_control_enabled === true && cp?.repartidores_activo !== false;
     set({
       habilitado,
       preguntar: cp?.repartidores_preguntar === 'para_llevar' ? 'para_llevar' : 'todas',
