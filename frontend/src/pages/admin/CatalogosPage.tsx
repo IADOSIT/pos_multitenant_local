@@ -1,13 +1,18 @@
-import { useState } from 'react';
-import { BookOpen, Package, Tag, Beef } from 'lucide-react';
+import { lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BookOpen, Package, Tag, Beef, Warehouse } from 'lucide-react';
 import ProductosAdmin from './ProductosAdmin';
 import CategoriasAdmin from './CategoriasAdmin';
 import MateriaPrimaPage from './MateriaPrimaPage';
+
+// Inventario sigue siendo su propia pantalla (/inventario); aqui se muestra como pestaña.
+const InventarioPage = lazy(() => import('../inventario/InventarioPage'));
 
 const TABS = [
   { id: 'productos',   label: 'Productos',    icon: Package },
   { id: 'categorias',  label: 'Categorias',   icon: Tag },
   { id: 'materia',     label: 'Materia Prima', icon: Beef },
+  { id: 'inventario',  label: 'Inventario',   icon: Warehouse },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -15,8 +20,11 @@ type TabId = typeof TABS[number]['id'];
 import { usePageHeader } from '../../store/pageHeader.store';
 
 export default function CatalogosPage() {
-  usePageHeader({ title: 'Catálogos', subtitle: 'Productos, categorías y materia prima' });
-  const [tab, setTab] = useState<TabId>('productos');
+  usePageHeader({ title: 'Catálogos', subtitle: 'Productos, categorías, materia prima e inventario' });
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get('tab');
+  const tab: TabId = TABS.some((t) => t.id === pedida) ? (pedida as TabId) : 'productos';
+  const setTab = (id: TabId) => setParams(id === 'productos' ? {} : { tab: id }, { replace: true });
 
   return (
     <div className="flex flex-col h-full">
@@ -42,6 +50,11 @@ export default function CatalogosPage() {
         {tab === 'productos'  && <ProductosAdmin />}
         {tab === 'categorias' && <CategoriasAdmin />}
         {tab === 'materia'    && <MateriaPrimaPage />}
+        {tab === 'inventario' && (
+          <Suspense fallback={<div className="p-6 text-iados-sub text-sm">Cargando…</div>}>
+            <InventarioPage />
+          </Suspense>
+        )}
       </div>
     </div>
   );

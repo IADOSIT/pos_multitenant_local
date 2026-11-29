@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import {
   Package, LogOut, Menu, X, Database, Lock, Truck, Scale, Store, PanelLeftClose, PanelLeftOpen, Keyboard, Bike, Scissors, Percent, Globe, Receipt
 } from 'lucide-react';
-import { logisticaApi, basculaApi, empresasApi } from '../../api/endpoints';
+import { logisticaApi, basculaApi, empresasApi, mesasApi } from '../../api/endpoints';
 import StockAlertBanner from '../ui/StockAlertBanner';
 import LicenciaBanner from './LicenciaBanner';
 import AvisoSincronizar from './AvisoSincronizar';
@@ -131,6 +131,8 @@ export default function MainLayout() {
   const [logisticaEnabled, setLogisticaEnabled] = useState(false);
   const [basculaEnabled, setBasculaEnabled] = useState(false);
   const [mesasMenuEnabled, setMesasMenuEnabled] = useState(true);
+  // Mesas solo aparece en el menu si la tienda de verdad las usa (tiene mesas dadas de alta).
+  const [tieneMesas, setTieneMesas] = useState(false);
 
   // Ventas hechas sin internet: la cola se drena sola en cuanto vuelve la red.
   useEffect(() => { iniciarVigilanciaConexion(); iniciarSincronizacion(); }, []);
@@ -157,6 +159,13 @@ export default function MainLayout() {
     useThemeStore.getState().setModoTienda(modoGuardado);
     // Servicios (empleada por linea, paquetes, saldo): solo si la empresa los tiene encendidos.
     useServiciosStore.getState().cargar(`${tiendaCtxId || 0}`);
+    const claveMesas = `pos_tiene_mesas_${tiendaCtxId || 0}`;
+    try { setTieneMesas(localStorage.getItem(claveMesas) === '1'); } catch { setTieneMesas(false); }
+    mesasApi.list().then(({ data }) => {
+      const hay = Array.isArray(data) && data.length > 0;
+      setTieneMesas(hay);
+      try { localStorage.setItem(claveMesas, hay ? '1' : '0'); } catch { /* sin almacenamiento */ }
+    }).catch(() => { /* sin red: se queda lo ultimo conocido */ });
     if (tiendaCtxId) {
       import('../../api/endpoints').then(({ tiendasApi }) => {
         tiendasApi.get(tiendaCtxId).then(({ data }) => {
@@ -246,7 +255,8 @@ export default function MainLayout() {
   const baseFiltered = navItems.filter((n) => {
     if (!user) return false;
     if (!n.roles.includes(user.rol)) return false;
-    if (n.to === '/admin/mesas' && !mesasMenuEnabled && user.rol !== 'superadmin') return false;
+    // Mesas: oculto mientras la tienda no tenga mesas o el superadmin lo apague (Conf. Especial).
+    if (n.to === '/admin/mesas' && (!mesasMenuEnabled || !tieneMesas)) return false;
     // On-premise no hay presencia: el Monitor solo podria mostrar "Sin conexion".
     if (n.to === '/superadmin/monitor' && !presenciaDisponible()) return false;
 
@@ -305,10 +315,13 @@ export default function MainLayout() {
     ...(banderasServ.cobro_enabled && user && ['superadmin', 'admin'].includes(user.rol)
       ? [{ to: '/plan', icon: Receipt, label: 'Plan', roles: ['superadmin', 'admin'], badge: false }] : []),
   ];
-  const conExtras = extrasEmpresa.length
+  // Comisiones vive como pestaña dentro de Repartidores cuando ese modulo esta visible.
+  const repartidoresVisible = withLogistica.some((n) => n.to === '/repartidores');
+  const extrasMenu = repartidoresVisible ? extrasEmpresa.filter((n) => n.to !== '/comisiones') : extrasEmpresa;
+  const conExtras = extrasMenu.length
     ? (() => {
       const pos = Math.min(6, withLogistica.length);
-      return [...withLogistica.slice(0, pos), ...extrasEmpresa, ...withLogistica.slice(pos)];
+      return [...withLogistica.slice(0, pos), ...extrasMenu, ...withLogistica.slice(pos)];
     })()
     : withLogistica;
 
@@ -319,9 +332,14 @@ export default function MainLayout() {
     roles: ['superadmin', 'admin', 'manager', 'cajero', 'mesero'],
     badge: false, popup: true,
   };
-  const sinOrdenGiro = basculaEnabled && user && basculaNavItem.roles.includes(user.rol)
-    ? [...conExtras, basculaNavItem]
+  // Inventario vive como pestaña dentro de Catalogos para quien ve Catalogos;
+  // quien no tiene Catalogos (manager, cajero) lo sigue viendo en el menu.
+  const conCatalogos = conExtras.some((n) => n.to === '/catalogos')
+    ? conExtras.filter((n) => n.to !== '/inventario')
     : conExtras;
+  const sinOrdenGiro = basculaEnabled && user && basculaNavItem.roles.includes(user.rol)
+    ? [...conCatalogos, basculaNavItem]
+    : conCatalogos;
   // Plantilla del giro: sus opciones suben al inicio, en su orden; el resto queda igual.
   // Solo reordena: nunca muestra ni oculta nada.
   const filtered = menuGiro.length

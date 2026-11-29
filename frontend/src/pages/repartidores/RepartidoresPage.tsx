@@ -1,20 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
 import {
   Bike, RefreshCw, ArrowLeft, Printer, Plus, Save, Power, KeyRound, QrCode, History, LayoutGrid,
-  AlertTriangle, CheckCircle2, Repeat, Trash2, X, ScanLine,
+  AlertTriangle, CheckCircle2, Repeat, Trash2, X, ScanLine, Percent,
 } from 'lucide-react';
 import Despacho from './Despacho';
 import ConteoBilletes, { Conteo, totalDeConteo, conteoParaEnviar } from './ConteoBilletes';
 import { repartidoresCtlApi } from '../../api/endpoints';
 import { useAuthStore } from '../../store/auth.store';
 import { usePageHeader } from '../../store/pageHeader.store';
+import { useServiciosStore } from '../../store/servicios.store';
+
+// Comisiones (% por repartidor) se muestra aqui como pestaña; sigue existiendo en /comisiones.
+const ComisionesPage = lazy(() => import('../comisiones/ComisionesPage'));
 import { printTicket } from '../../utils/printTicket';
 import { configTicketCache } from '../../utils/ticketOffline';
 import { money } from '../../utils/money';
 
-type Tab = 'despacho' | 'tablero' | 'historial' | 'catalogo';
+type Tab = 'despacho' | 'tablero' | 'historial' | 'catalogo' | 'comisiones';
 
 interface FilaTablero {
   id: number; nombre: string; telefono: string | null; activo: boolean;
@@ -123,6 +127,8 @@ export default function RepartidoresPage() {
   usePageHeader({ title: 'Repartidores', subtitle: 'Pedidos en ruta, efectivo pendiente y liquidaciones' });
   const { user } = useAuthStore();
   const puedeCatalogo = ['superadmin', 'admin', 'manager'].includes(user?.rol || '');
+  const banderas = useServiciosStore((s) => s.banderas);
+  const verComisiones = !!banderas.comisiones_enabled && (puedeCatalogo || (user?.rol === 'cajero' && !!banderas.comisiones_avance_visible));
 
   const [habilitado, setHabilitado] = useState<boolean | null>(null);
   const [opciones, setOpciones] = useState({ despacho: false, hojaRuta: false, conteo: false });
@@ -165,6 +171,7 @@ export default function RepartidoresPage() {
             ['tablero', 'Tablero', LayoutGrid],
             ['historial', 'Historial', History],
             ['catalogo', 'Repartidores y QR', QrCode],
+            ...(verComisiones ? [['comisiones', 'Comisiones', Percent]] : []),
           ] as [Tab, string, any][]).map(([k, label, Icon]) => (
             <button
               key={k}
@@ -187,6 +194,8 @@ export default function RepartidoresPage() {
             ? <Tablero onAbrir={setDetalleId} irACatalogo={() => setTab('catalogo')} />
             : tab === 'historial'
               ? <Historial />
+              : tab === 'comisiones' && verComisiones
+                ? <Suspense fallback={<div className="p-6 text-slate-400">Cargando…</div>}><ComisionesPage /></Suspense>
               : <Catalogo puedeEditar={puedeCatalogo} empresa={user?.empresa_nombre || ''} />}
     </div>
   );

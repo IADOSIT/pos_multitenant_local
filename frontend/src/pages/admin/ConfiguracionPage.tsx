@@ -1652,7 +1652,8 @@ export default function ConfiguracionPage() {
                 <div className="flex items-start justify-between py-1">
                   <div className="flex-1 pr-4">
                     <span className="text-sm font-medium">Mostrar "Mesas" en el menú lateral</span>
-                    <p className="text-xs text-slate-500 mt-0.5">Oculta el acceso a Mesas para cajero, mesero, manager y admin cuando esta tienda no lo necesita. El superadmin siempre lo ve.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Aparece en el menú solo cuando la tienda tiene mesas dadas de alta. Apágalo para ocultarlo aunque tenga mesas.{' '}
+                      <a href="/admin/mesas" className="text-iados-primary hover:underline">Administrar mesas</a></p>
                   </div>
                   <button
                     type="button"
