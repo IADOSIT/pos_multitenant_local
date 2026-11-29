@@ -46,7 +46,8 @@ export class ComisionLiquidacion {
   @PrimaryGeneratedColumn() id: number;
   @Column() tenant_id: number;
   @Column() empresa_id: number;
-  // AAAA-MM
+  // AAAA-MM, Q2611-1, S261123 o D261129 (ver comisiones.periodos.ts). No cambiar el largo:
+  // TypeORM borra y vuelve a crear la columna al cambiarlo.
   @Column({ type: 'varchar', length: 7 }) periodo: string;
   @Column({ type: 'varchar', length: 12 }) beneficiario_tipo: string;
   @Column() beneficiario_id: number;
@@ -73,6 +74,7 @@ export class ComisionLiquidacion {
 /** De dónde sale cada peso de la liquidación (se recalcula mientras es borrador). */
 @Entity('comision_detalle')
 @Index(['liquidacion_id'])
+@Index(['origen', 'origen_id'])
 export class ComisionDetalle {
   @PrimaryGeneratedColumn() id: number;
   @Column() liquidacion_id: number;

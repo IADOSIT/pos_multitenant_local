@@ -4,6 +4,24 @@ export declare class ComisionesService {
     private logger;
     constructor(db: DataSource);
     private exigir;
+    obtenerConfig(scope: any): Promise<{
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+    }>;
+    guardarConfig(data: any, scope: any): Promise<{
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+    }>;
     private aRegla;
     listarReglas(scope: any): Promise<any>;
     private normalizarRegla;
@@ -12,8 +30,8 @@ export declare class ComisionesService {
     eliminarRegla(id: number, scope: any): Promise<any>;
     private movimientos;
     private reglasActivas;
+    private yaLiquidados;
     calcular(periodoIn: string, scope: any): Promise<{
-        periodo: string;
         liquidaciones: any;
         totales: {
             comision: number;
@@ -21,9 +39,15 @@ export declare class ComisionesService {
             total: number;
             pagado: number;
         };
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     listar(periodoIn: string, scope: any): Promise<{
-        periodo: string;
         liquidaciones: any;
         totales: {
             comision: number;
@@ -31,6 +55,13 @@ export declare class ComisionesService {
             total: number;
             pagado: number;
         };
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     private aLiquidacion;
     private liquidacionDeEmpresa;
@@ -38,6 +69,7 @@ export declare class ComisionesService {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -62,6 +94,7 @@ export declare class ComisionesService {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -86,6 +119,7 @@ export declare class ComisionesService {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -110,6 +144,7 @@ export declare class ComisionesService {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -134,6 +169,7 @@ export declare class ComisionesService {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -155,7 +191,6 @@ export declare class ComisionesService {
         ajustes: any;
     }>;
     simular(data: any, scope: any): Promise<{
-        periodo: string;
         personas: {
             beneficiario_tipo: string;
             beneficiario_id: number;
@@ -166,9 +201,15 @@ export declare class ComisionesService {
             tasa_aplicada: number;
         }[];
         total: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     avance(tipo: string, id: number, scope: any): Promise<{
         periodo: string;
+        etiqueta: string;
         beneficiario_tipo: string;
         beneficiario_id: number;
         nombre: any;

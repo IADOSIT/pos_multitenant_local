@@ -18,24 +18,20 @@ const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const banderas_util_1 = require("../../common/utils/banderas.util");
 const comisiones_calculo_1 = require("./comisiones.calculo");
+const comisiones_periodos_1 = require("./comisiones.periodos");
 const n = (v) => Number(v ?? 0) || 0;
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 const ROLES_GESTION = ['superadmin', 'admin', 'manager'];
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia'];
-function periodoValido(p) {
-    const s = String(p || '');
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s))
-        throw new common_1.BadRequestException('El mes va como AAAA-MM');
-    return s;
+function configPago(cfg) {
+    return {
+        frecuencia: (0, comisiones_periodos_1.frecuenciaValida)(cfg?.comisiones_frecuencia),
+        semana_inicio: (0, comisiones_periodos_1.semanaInicioValida)(cfg?.comisiones_semana_inicio),
+    };
 }
-function rangoPeriodo(periodo) {
-    const [y, m] = periodo.split('-').map(Number);
-    const sig = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-    return [`${periodo}-01 00:00:00`, `${sig}-01 00:00:00`];
-}
-function periodoActual() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function periodoActual(cfg) {
+    const c = configPago(cfg);
+    return (0, comisiones_periodos_1.periodoDe)(c.frecuencia, c.semana_inicio);
 }
 let ComisionesService = class ComisionesService {
     constructor(db) {
@@ -44,6 +40,25 @@ let ComisionesService = class ComisionesService {
     }
     exigir(scope) {
         return (0, banderas_util_1.exigirBanderaEmpresa)(this.db, scope, 'comisiones_enabled');
+    }
+    async obtenerConfig(scope) {
+        const cfg = await this.exigir(scope);
+        return { ...configPago(cfg), ...(0, comisiones_periodos_1.infoPeriodo)(periodoActual(cfg)) };
+    }
+    async guardarConfig(data, scope) {
+        if (!['superadmin', 'admin'].includes(scope?.rol))
+            throw new common_1.ForbiddenException('Solo el administrador cambia cada cuánto se paga');
+        const cfg = await this.exigir(scope);
+        if (data?.frecuencia !== undefined && !comisiones_periodos_1.FRECUENCIAS.includes(data.frecuencia)) {
+            throw new common_1.BadRequestException('Elige diario, semanal, quincenal o mensual');
+        }
+        const actual = configPago(cfg);
+        const frecuencia = data?.frecuencia ?? actual.frecuencia;
+        const semana_inicio = data?.semana_inicio !== undefined ? (0, comisiones_periodos_1.semanaInicioValida)(data.semana_inicio) : actual.semana_inicio;
+        await this.db.query(`UPDATE empresas SET config_especial = JSON_SET(COALESCE(config_especial, JSON_OBJECT()),
+         '$.comisiones_frecuencia', ?, '$.comisiones_semana_inicio', ?) WHERE id = ?`, [frecuencia, semana_inicio, scope.empresa_id]);
+        this.logger.log(`Empresa ${scope.empresa_id}: comisiones ${frecuencia} (semana desde ${semana_inicio}) por ${scope.nombre || 'Sistema'}`);
+        return this.obtenerConfig(scope);
     }
     aRegla(f) {
         return {
@@ -168,7 +183,7 @@ let ComisionesService = class ComisionesService {
         return this.listarReglas(scope);
     }
     async movimientos(scope, periodo, filtro) {
-        const [ini, fin] = rangoPeriodo(periodo);
+        const [ini, fin] = (0, comisiones_periodos_1.rangoPeriodo)(periodo);
         const out = [];
         if (!filtro || filtro.tipo === 'empleado') {
             const params = [scope.empresa_id, ini, fin];
@@ -254,13 +269,23 @@ let ComisionesService = class ComisionesService {
         const filas = await this.db.query('SELECT * FROM comision_reglas WHERE empresa_id = ? AND activo = 1', [scope.empresa_id]);
         return filas.map((f) => this.aRegla(f));
     }
+    async yaLiquidados(scope, periodo) {
+        const [ini, fin] = (0, comisiones_periodos_1.rangoPeriodo)(periodo);
+        const filas = await this.db.query(`SELECT d.origen, d.origen_id FROM comision_detalle d
+         JOIN comision_liquidaciones l ON l.id = d.liquidacion_id
+        WHERE l.empresa_id = ? AND l.periodo <> ? AND l.estado IN ('cerrada', 'pagada')
+          AND d.fecha >= ? AND d.fecha < ?`, [scope.empresa_id, periodo, ini, fin]);
+        return new Set(filas.map((f) => `${f.origen}:${f.origen_id}`));
+    }
     async calcular(periodoIn, scope) {
         await this.exigir(scope);
-        const periodo = periodoValido(periodoIn);
-        if (periodo > periodoActual())
-            throw new common_1.BadRequestException('Ese mes todavía no empieza');
+        const periodo = (0, comisiones_periodos_1.periodoValido)(periodoIn);
+        if ((0, comisiones_periodos_1.periodoFuturo)(periodo))
+            throw new common_1.BadRequestException('Ese periodo todavía no empieza');
         const reglas = await this.reglasActivas(scope);
-        const resultados = (0, comisiones_calculo_1.calcularComisiones)(reglas, await this.movimientos(scope, periodo))
+        const pagados = await this.yaLiquidados(scope, periodo);
+        const movs = (await this.movimientos(scope, periodo)).filter((m) => !pagados.has(`${m.origen}:${m.origen_id}`));
+        const resultados = (0, comisiones_calculo_1.calcularComisiones)(reglas, movs)
             .filter((p) => p.detalle.some((d) => d.regla_id));
         const usuario = String(scope.nombre || 'Sistema').slice(0, 100);
         const existentes = await this.db.query('SELECT id, beneficiario_tipo, beneficiario_id, estado FROM comision_liquidaciones WHERE empresa_id = ? AND periodo = ?', [scope.empresa_id, periodo]);
@@ -318,13 +343,14 @@ let ComisionesService = class ComisionesService {
         return this.listar(periodo, scope);
     }
     async listar(periodoIn, scope) {
-        await this.exigir(scope);
-        const periodo = periodoValido(periodoIn || periodoActual());
+        const cfg = await this.exigir(scope);
+        const periodo = (0, comisiones_periodos_1.periodoValido)(periodoIn || periodoActual(cfg));
         const filas = await this.db.query(`SELECT * FROM comision_liquidaciones WHERE empresa_id = ? AND periodo = ?
         ORDER BY beneficiario_tipo, total DESC`, [scope.empresa_id, periodo]);
         const liquidaciones = filas.map((f) => this.aLiquidacion(f));
         return {
-            periodo,
+            ...(0, comisiones_periodos_1.infoPeriodo)(periodo),
+            ...configPago(cfg),
             liquidaciones,
             totales: {
                 comision: r2(liquidaciones.reduce((s, l) => s + l.comision, 0)),
@@ -336,7 +362,7 @@ let ComisionesService = class ComisionesService {
     }
     aLiquidacion(f) {
         return {
-            id: Number(f.id), periodo: f.periodo,
+            id: Number(f.id), periodo: f.periodo, periodo_etiqueta: (0, comisiones_periodos_1.etiquetaPeriodo)(f.periodo),
             beneficiario_tipo: f.beneficiario_tipo, beneficiario_id: Number(f.beneficiario_id),
             beneficiario_nombre: f.beneficiario_nombre, movimientos: Number(f.movimientos || 0),
             base_total: r2(n(f.base_total)), comision: r2(n(f.comision)), ajustes: r2(n(f.ajustes)), total: r2(n(f.total)),
@@ -386,6 +412,13 @@ let ComisionesService = class ComisionesService {
         const l = await this.liquidacionDeEmpresa(id, scope);
         if (l.estado !== 'borrador')
             throw new common_1.BadRequestException('Esta liquidación ya está cerrada');
+        const [dup] = await this.db.query(`SELECT COUNT(*) AS c FROM comision_detalle d
+         JOIN comision_detalle o ON o.origen = d.origen AND o.origen_id = d.origen_id AND o.liquidacion_id <> d.liquidacion_id
+         JOIN comision_liquidaciones lo ON lo.id = o.liquidacion_id AND lo.estado IN ('cerrada', 'pagada')
+        WHERE d.liquidacion_id = ?`, [id]);
+        if (Number(dup?.c || 0) > 0) {
+            throw new common_1.BadRequestException(`${dup.c} movimiento(s) ya están en otra cuenta cerrada o pagada; vuelve a calcular este periodo`);
+        }
         await this.db.query(`UPDATE comision_liquidaciones SET estado = 'cerrada', cerrada_at = NOW(), cerrada_por = ? WHERE id = ? AND estado = 'borrador'`, [String(scope.nombre || 'Sistema').slice(0, 100), id]);
         return this.detalle(id, scope);
     }
@@ -421,7 +454,7 @@ let ComisionesService = class ComisionesService {
                     throw new common_1.BadRequestException('Abre la caja para pagar desde el cajón');
                 cajaId = caja.id;
                 await m.query(`INSERT INTO movimientos_caja (caja_id, usuario_id, tipo, monto, concepto, notas) VALUES (?, ?, 'salida', ?, ?, ?)`, [caja.id, scope.id || scope.sub || 0, r2(n(l.total)),
-                    `Comisión ${l.periodo} de ${l.beneficiario_nombre}`.slice(0, 200), nota]);
+                    `Comisión ${(0, comisiones_periodos_1.etiquetaPeriodo)(l.periodo)} de ${l.beneficiario_nombre}`.slice(0, 200), nota]);
                 await m.query('UPDATE cajas SET total_salidas = total_salidas + ? WHERE id = ?', [r2(n(l.total)), caja.id]);
             }
             await m.query(`UPDATE comision_liquidaciones SET estado = 'pagada', pagada_at = NOW(), pagada_por = ?, metodo_pago = ?,
@@ -430,14 +463,14 @@ let ComisionesService = class ComisionesService {
         return this.detalle(id, scope);
     }
     async simular(data, scope) {
-        await this.exigir(scope);
-        const periodo = periodoValido(data?.periodo || periodoActual());
+        const cfg = await this.exigir(scope);
+        const periodo = (0, comisiones_periodos_1.periodoValido)(data?.periodo || periodoActual(cfg));
         const r = await this.normalizarRegla(data?.regla || {}, scope);
         const regla = { id: -1, ...r, nombre: r.nombre };
         const movs = (await this.movimientos(scope, periodo)).filter((m) => m.beneficiario_tipo === regla.beneficiario_tipo);
         const res = (0, comisiones_calculo_1.calcularComisiones)([regla], movs).filter((p) => p.detalle.some((d) => d.regla_id));
         return {
-            periodo,
+            ...(0, comisiones_periodos_1.infoPeriodo)(periodo),
             personas: res.map((p) => ({
                 beneficiario_tipo: p.beneficiario_tipo,
                 beneficiario_id: p.beneficiario_id,
@@ -462,11 +495,12 @@ let ComisionesService = class ComisionesService {
             : `SELECT id, nombre FROM ${tabla} WHERE id = ? AND empresa_id = ?`, [id, scope.empresa_id]);
         if (!persona)
             throw new common_1.NotFoundException('La persona no es de esta empresa');
-        const periodo = periodoActual();
+        const periodo = periodoActual(cfg);
         const reglas = await this.reglasActivas(scope);
         const [res] = (0, comisiones_calculo_1.calcularComisiones)(reglas, await this.movimientos(scope, periodo, { tipo: beneficiario_tipo, id }));
         return {
             periodo,
+            etiqueta: (0, comisiones_periodos_1.etiquetaPeriodo)(periodo),
             beneficiario_tipo,
             beneficiario_id: id,
             nombre: persona.nombre,

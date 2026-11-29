@@ -2,12 +2,29 @@ import { ComisionesService } from './comisiones.service';
 export declare class ComisionesController {
     private service;
     constructor(service: ComisionesService);
+    obtenerConfig(scope: any): Promise<{
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+    }>;
+    guardarConfig(body: any, scope: any): Promise<{
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+    }>;
     listarReglas(scope: any): Promise<any>;
     crearRegla(body: any, scope: any): Promise<any>;
     actualizarRegla(id: number, body: any, scope: any): Promise<any>;
     eliminarRegla(id: number, scope: any): Promise<any>;
     simular(body: any, scope: any): Promise<{
-        periodo: string;
         personas: {
             beneficiario_tipo: string;
             beneficiario_id: number;
@@ -18,9 +35,15 @@ export declare class ComisionesController {
             tasa_aplicada: number;
         }[];
         total: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     avance(tipo: string, id: number, scope: any): Promise<{
         periodo: string;
+        etiqueta: string;
         beneficiario_tipo: string;
         beneficiario_id: number;
         nombre: any;
@@ -42,7 +65,6 @@ export declare class ComisionesController {
         }[];
     }>;
     listar(periodo: string, scope: any): Promise<{
-        periodo: string;
         liquidaciones: any;
         totales: {
             comision: number;
@@ -50,9 +72,15 @@ export declare class ComisionesController {
             total: number;
             pagado: number;
         };
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     calcular(body: any, scope: any): Promise<{
-        periodo: string;
         liquidaciones: any;
         totales: {
             comision: number;
@@ -60,11 +88,19 @@ export declare class ComisionesController {
             total: number;
             pagado: number;
         };
+        frecuencia: import("./comisiones.periodos").Frecuencia;
+        semana_inicio: number;
+        periodo: string;
+        tipo: import("./comisiones.periodos").Frecuencia;
+        etiqueta: string;
+        anterior: string;
+        siguiente: string | null;
     }>;
     detalle(id: number, scope: any): Promise<{
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -89,6 +125,7 @@ export declare class ComisionesController {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -113,6 +150,7 @@ export declare class ComisionesController {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -137,6 +175,7 @@ export declare class ComisionesController {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;
@@ -161,6 +200,7 @@ export declare class ComisionesController {
         liquidacion: {
             id: number;
             periodo: any;
+            periodo_etiqueta: string;
             beneficiario_tipo: any;
             beneficiario_id: number;
             beneficiario_nombre: any;

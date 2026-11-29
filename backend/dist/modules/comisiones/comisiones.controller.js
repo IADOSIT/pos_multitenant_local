@@ -25,6 +25,12 @@ let ComisionesController = class ComisionesController {
     constructor(service) {
         this.service = service;
     }
+    obtenerConfig(scope) {
+        return this.service.obtenerConfig(scope);
+    }
+    guardarConfig(body, scope) {
+        return this.service.guardarConfig(body, scope);
+    }
     listarReglas(scope) {
         return this.service.listarReglas(scope);
     }
@@ -66,6 +72,23 @@ let ComisionesController = class ComisionesController {
     }
 };
 exports.ComisionesController = ComisionesController;
+__decorate([
+    (0, common_1.Get)('config'),
+    (0, roles_decorator_1.Roles)(...GESTION),
+    __param(0, (0, tenant_decorator_1.TenantScope)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], ComisionesController.prototype, "obtenerConfig", null);
+__decorate([
+    (0, common_1.Put)('config'),
+    (0, roles_decorator_1.Roles)('superadmin', 'admin'),
+    __param(0, (0, common_1.Body)()),
+    __param(1, (0, tenant_decorator_1.TenantScope)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", void 0)
+], ComisionesController.prototype, "guardarConfig", null);
 __decorate([
     (0, common_1.Get)('reglas'),
     (0, roles_decorator_1.Roles)(...GESTION),

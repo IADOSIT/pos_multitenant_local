@@ -5,32 +5,31 @@ import { banderaActiva, exigirBanderaEmpresa } from '../../common/utils/banderas
 import {
   calcularComisiones, parseEscalones, MovimientoCalculo, ReglaCalculo, ResultadoPersona,
 } from './comisiones.calculo';
+import {
+  FRECUENCIAS, frecuenciaValida, semanaInicioValida, periodoValido, periodoDe, rangoPeriodo,
+  periodoFuturo, etiquetaPeriodo, infoPeriodo,
+} from './comisiones.periodos';
 
 const n = (v: any) => Number(v ?? 0) || 0;
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
 const ROLES_GESTION = ['superadmin', 'admin', 'manager'];
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia'];
 
-function periodoValido(p: any): string {
-  const s = String(p || '');
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) throw new BadRequestException('El mes va como AAAA-MM');
-  return s;
+/** Cada cuánto se paga (config_especial de la empresa); mensual si nunca se eligió. */
+function configPago(cfg: any) {
+  return {
+    frecuencia: frecuenciaValida(cfg?.comisiones_frecuencia),
+    semana_inicio: semanaInicioValida(cfg?.comisiones_semana_inicio),
+  };
 }
-
-function rangoPeriodo(periodo: string): [string, string] {
-  const [y, m] = periodo.split('-').map(Number);
-  const sig = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
-  return [`${periodo}-01 00:00:00`, `${sig}-01 00:00:00`];
-}
-
-function periodoActual(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function periodoActual(cfg: any): string {
+  const c = configPago(cfg);
+  return periodoDe(c.frecuencia, c.semana_inicio);
 }
 
 /**
- * Comisiones del mes: reglas, cálculo, liquidaciones (borrador → cerrada → pagada),
- * ajustes, simulador y avance de la empleada.
+ * Comisiones por periodo (diario, semanal, quincenal o mensual): reglas, cálculo,
+ * liquidaciones (borrador → cerrada → pagada), ajustes, simulador y avance de la empleada.
  */
 @Injectable()
 export class ComisionesService {
@@ -40,6 +39,32 @@ export class ComisionesService {
 
   private exigir(scope: any) {
     return exigirBanderaEmpresa(this.db, scope, 'comisiones_enabled');
+  }
+
+  // ── Cada cuánto se paga ───────────────────────────────────────────────
+
+  async obtenerConfig(scope: any) {
+    const cfg = await this.exigir(scope);
+    return { ...configPago(cfg), ...infoPeriodo(periodoActual(cfg)) };
+  }
+
+  /** Solo el administrador cambia la frecuencia; lo ya cerrado o pagado no se toca. */
+  async guardarConfig(data: any, scope: any) {
+    if (!['superadmin', 'admin'].includes(scope?.rol)) throw new ForbiddenException('Solo el administrador cambia cada cuánto se paga');
+    const cfg = await this.exigir(scope);
+    if (data?.frecuencia !== undefined && !FRECUENCIAS.includes(data.frecuencia)) {
+      throw new BadRequestException('Elige diario, semanal, quincenal o mensual');
+    }
+    const actual = configPago(cfg);
+    const frecuencia = data?.frecuencia ?? actual.frecuencia;
+    const semana_inicio = data?.semana_inicio !== undefined ? semanaInicioValida(data.semana_inicio) : actual.semana_inicio;
+    await this.db.query(
+      `UPDATE empresas SET config_especial = JSON_SET(COALESCE(config_especial, JSON_OBJECT()),
+         '$.comisiones_frecuencia', ?, '$.comisiones_semana_inicio', ?) WHERE id = ?`,
+      [frecuencia, semana_inicio, scope.empresa_id],
+    );
+    this.logger.log(`Empresa ${scope.empresa_id}: comisiones ${frecuencia} (semana desde ${semana_inicio}) por ${scope.nombre || 'Sistema'}`);
+    return this.obtenerConfig(scope);
   }
 
   // ── Reglas ────────────────────────────────────────────────────────────
@@ -167,14 +192,14 @@ export class ComisionesService {
     return this.listarReglas(scope);
   }
 
-  /** Las liquidaciones guardan el nombre de la regla, así que borrarla no altera meses pasados. */
+  /** Las liquidaciones guardan el nombre de la regla, así que borrarla no altera periodos pasados. */
   async eliminarRegla(id: number, scope: any) {
     await this.exigir(scope);
     await this.db.query('DELETE FROM comision_reglas WHERE id = ? AND empresa_id = ?', [id, scope.empresa_id]);
     return this.listarReglas(scope);
   }
 
-  // ── Movimientos del mes ───────────────────────────────────────────────
+  // ── Movimientos del periodo ───────────────────────────────────────────
 
   private async movimientos(scope: any, periodo: string, filtro?: { tipo: string; id: number }): Promise<MovimientoCalculo[]> {
     const [ini, fin] = rangoPeriodo(periodo);
@@ -269,15 +294,33 @@ export class ComisionesService {
   // ── Liquidaciones ─────────────────────────────────────────────────────
 
   /**
-   * Calcula (o recalcula) el mes. Solo toca liquidaciones en borrador: las cerradas y
+   * Movimientos que ya están en una cuenta cerrada o pagada de OTRO periodo. Pasa si se
+   * cambió la frecuencia (p. ej. de mensual a semanal): así nada se paga dos veces.
+   */
+  private async yaLiquidados(scope: any, periodo: string): Promise<Set<string>> {
+    const [ini, fin] = rangoPeriodo(periodo);
+    const filas = await this.db.query(
+      `SELECT d.origen, d.origen_id FROM comision_detalle d
+         JOIN comision_liquidaciones l ON l.id = d.liquidacion_id
+        WHERE l.empresa_id = ? AND l.periodo <> ? AND l.estado IN ('cerrada', 'pagada')
+          AND d.fecha >= ? AND d.fecha < ?`,
+      [scope.empresa_id, periodo, ini, fin],
+    );
+    return new Set(filas.map((f: any) => `${f.origen}:${f.origen_id}`));
+  }
+
+  /**
+   * Calcula (o recalcula) el periodo. Solo toca liquidaciones en borrador: las cerradas y
    * pagadas quedan como están. Los ajustes manuales de un borrador se conservan.
    */
   async calcular(periodoIn: string, scope: any) {
     await this.exigir(scope);
     const periodo = periodoValido(periodoIn);
-    if (periodo > periodoActual()) throw new BadRequestException('Ese mes todavía no empieza');
+    if (periodoFuturo(periodo)) throw new BadRequestException('Ese periodo todavía no empieza');
     const reglas = await this.reglasActivas(scope);
-    const resultados = calcularComisiones(reglas, await this.movimientos(scope, periodo))
+    const pagados = await this.yaLiquidados(scope, periodo);
+    const movs = (await this.movimientos(scope, periodo)).filter((m) => !pagados.has(`${m.origen}:${m.origen_id}`));
+    const resultados = calcularComisiones(reglas, movs)
       .filter((p) => p.detalle.some((d) => d.regla_id));
     const usuario = String(scope.nombre || 'Sistema').slice(0, 100);
 
@@ -351,8 +394,8 @@ export class ComisionesService {
   }
 
   async listar(periodoIn: string, scope: any) {
-    await this.exigir(scope);
-    const periodo = periodoValido(periodoIn || periodoActual());
+    const cfg = await this.exigir(scope);
+    const periodo = periodoValido(periodoIn || periodoActual(cfg));
     const filas = await this.db.query(
       `SELECT * FROM comision_liquidaciones WHERE empresa_id = ? AND periodo = ?
         ORDER BY beneficiario_tipo, total DESC`,
@@ -360,7 +403,8 @@ export class ComisionesService {
     );
     const liquidaciones = filas.map((f: any) => this.aLiquidacion(f));
     return {
-      periodo,
+      ...infoPeriodo(periodo),
+      ...configPago(cfg),
       liquidaciones,
       totales: {
         comision: r2(liquidaciones.reduce((s: number, l: any) => s + l.comision, 0)),
@@ -373,7 +417,7 @@ export class ComisionesService {
 
   private aLiquidacion(f: any) {
     return {
-      id: Number(f.id), periodo: f.periodo,
+      id: Number(f.id), periodo: f.periodo, periodo_etiqueta: etiquetaPeriodo(f.periodo),
       beneficiario_tipo: f.beneficiario_tipo, beneficiario_id: Number(f.beneficiario_id),
       beneficiario_nombre: f.beneficiario_nombre, movimientos: Number(f.movimientos || 0),
       base_total: r2(n(f.base_total)), comision: r2(n(f.comision)), ajustes: r2(n(f.ajustes)), total: r2(n(f.total)),
@@ -425,6 +469,16 @@ export class ComisionesService {
     await this.exigir(scope);
     const l = await this.liquidacionDeEmpresa(id, scope);
     if (l.estado !== 'borrador') throw new BadRequestException('Esta liquidación ya está cerrada');
+    const [dup] = await this.db.query(
+      `SELECT COUNT(*) AS c FROM comision_detalle d
+         JOIN comision_detalle o ON o.origen = d.origen AND o.origen_id = d.origen_id AND o.liquidacion_id <> d.liquidacion_id
+         JOIN comision_liquidaciones lo ON lo.id = o.liquidacion_id AND lo.estado IN ('cerrada', 'pagada')
+        WHERE d.liquidacion_id = ?`,
+      [id],
+    );
+    if (Number(dup?.c || 0) > 0) {
+      throw new BadRequestException(`${dup.c} movimiento(s) ya están en otra cuenta cerrada o pagada; vuelve a calcular este periodo`);
+    }
     await this.db.query(
       `UPDATE comision_liquidaciones SET estado = 'cerrada', cerrada_at = NOW(), cerrada_por = ? WHERE id = ? AND estado = 'borrador'`,
       [String(scope.nombre || 'Sistema').slice(0, 100), id],
@@ -472,7 +526,7 @@ export class ComisionesService {
         await m.query(
           `INSERT INTO movimientos_caja (caja_id, usuario_id, tipo, monto, concepto, notas) VALUES (?, ?, 'salida', ?, ?, ?)`,
           [caja.id, scope.id || scope.sub || 0, r2(n(l.total)),
-           `Comisión ${l.periodo} de ${l.beneficiario_nombre}`.slice(0, 200), nota],
+           `Comisión ${etiquetaPeriodo(l.periodo)} de ${l.beneficiario_nombre}`.slice(0, 200), nota],
         );
         await m.query('UPDATE cajas SET total_salidas = total_salidas + ? WHERE id = ?', [r2(n(l.total)), caja.id]);
       }
@@ -487,16 +541,16 @@ export class ComisionesService {
 
   // ── Simulador y avance ────────────────────────────────────────────────
 
-  /** "¿Cuánto habría ganado cada quien con esta regla?" sobre un mes real, sin guardar nada. */
+  /** "¿Cuánto habría ganado cada quien con esta regla?" sobre un periodo real, sin guardar nada. */
   async simular(data: any, scope: any) {
-    await this.exigir(scope);
-    const periodo = periodoValido(data?.periodo || periodoActual());
+    const cfg = await this.exigir(scope);
+    const periodo = periodoValido(data?.periodo || periodoActual(cfg));
     const r = await this.normalizarRegla(data?.regla || {}, scope);
     const regla: ReglaCalculo = { id: -1, ...r, nombre: r.nombre };
     const movs = (await this.movimientos(scope, periodo)).filter((m) => m.beneficiario_tipo === regla.beneficiario_tipo);
     const res = calcularComisiones([regla], movs).filter((p) => p.detalle.some((d) => d.regla_id));
     return {
-      periodo,
+      ...infoPeriodo(periodo),
       personas: res.map((p) => ({
         beneficiario_tipo: p.beneficiario_tipo,
         beneficiario_id: p.beneficiario_id,
@@ -511,7 +565,7 @@ export class ComisionesService {
   }
 
   /**
-   * Lo que lleva ganado una persona en el mes en curso y cuánto le falta para el
+   * Lo que lleva ganado una persona en el periodo en curso y cuánto le falta para el
    * siguiente escalón. Para cajeras y meseros solo si `comisiones_avance_visible`.
    */
   async avance(tipo: string, id: number, scope: any) {
@@ -528,13 +582,14 @@ export class ComisionesService {
       [id, scope.empresa_id],
     );
     if (!persona) throw new NotFoundException('La persona no es de esta empresa');
-    const periodo = periodoActual();
+    const periodo = periodoActual(cfg);
     const reglas = await this.reglasActivas(scope);
     const [res]: ResultadoPersona[] = calcularComisiones(
       reglas, await this.movimientos(scope, periodo, { tipo: beneficiario_tipo, id }),
     );
     return {
       periodo,
+      etiqueta: etiquetaPeriodo(periodo),
       beneficiario_tipo,
       beneficiario_id: id,
       nombre: persona.nombre,

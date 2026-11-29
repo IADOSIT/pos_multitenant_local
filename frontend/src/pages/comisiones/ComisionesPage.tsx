@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Percent, Plus, Pencil, Trash2, Calculator, TrendingUp, FileText, Lock, Unlock, Banknote, Sparkles, Users, Bike,
+  ChevronLeft, ChevronRight, CalendarDays,
 } from 'lucide-react';
 import { comisionesApi, empleadosApi, serviciosApi, repartidoresCtlApi, productosApi, categoriasApi } from '../../api/endpoints';
 import { usePageHeader } from '../../store/pageHeader.store';
@@ -13,7 +14,8 @@ import {
 } from '../../components/ui/kit';
 
 // Comisiones: reglas escritas como frase, simulador sobre un mes real, avance de cada
-// persona y liquidaciones del mes (borrador → cerrada → pagada).
+// persona y liquidaciones por periodo (diario, semanal, quincenal o mensual, lo elige el
+// administrador): borrador → cerrada → pagada.
 
 type Tab = 'reglas' | 'avance' | 'liquidaciones';
 type Escalon = { desde: number; valor: number };
@@ -36,6 +38,8 @@ const nombreMes = (p: string) => {
   const [y, m] = p.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
 };
+const FRECUENCIAS: [string, string][] = [['diario', 'Diario'], ['semanal', 'Semanal'], ['quincenal', 'Quincenal'], ['mensual', 'Mensual']];
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const cantidad = (r: Pick<Regla, 'tipo'>, v: number) => (r.tipo === 'fijo' ? `$${money(v)}` : `${v} %`);
 
 /** La regla dicha como la diría el dueño: "Cada empleada gana el 10 % de sus servicios". */
@@ -49,14 +53,14 @@ export function fraseRegla(r: Regla): string {
     ? `${quien} gana $${money(r.valor)} por cada ${r.aplica_a === 'todo' ? (rep ? 'entrega' : 'servicio') : `venta de ${objeto}`}`
     : `${quien} gana el ${r.valor} % de ${objeto}`;
   if (r.escalones?.length) {
-    s += '; ' + r.escalones.map((e) => `desde ${r.tipo === 'fijo' ? `${e.desde} en el mes` : `$${money(e.desde)} en el mes`}, ${cantidad(r, e.valor)}`).join('; ');
+    s += '; ' + r.escalones.map((e) => `desde ${r.tipo === 'fijo' ? `${e.desde} en el periodo` : `$${money(e.desde)} en el periodo`}, ${cantidad(r, e.valor)}`).join('; ');
   }
   if (r.paquetes === 'por_venta' && !rep) s += ' (los paquetes cuentan al venderse)';
   return s + '.';
 }
 
 export default function ComisionesPage() {
-  usePageHeader({ title: 'Comisiones', subtitle: 'Reglas claras, avance y pago del mes' });
+  usePageHeader({ title: 'Comisiones', subtitle: 'Reglas claras, avance y pago por periodo' });
   const { user } = useAuthStore();
   const gestion = GESTION.includes(user?.rol || '');
   const b = useServiciosStore((s) => s.banderas);
@@ -64,7 +68,7 @@ export default function ComisionesPage() {
   const tabs = ([
     ...(gestion ? [['reglas', 'Reglas', Percent]] : []),
     ...(avanceVisible ? [['avance', 'Avance', TrendingUp]] : []),
-    ...(gestion ? [['liquidaciones', 'Pago del mes', FileText]] : []),
+    ...(gestion ? [['liquidaciones', 'Pago', FileText]] : []),
   ] as [Tab, string, any][]);
   const [tab, setTab] = useState<Tab | null>(null);
   const actual = tab && tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0] || null;
@@ -92,8 +96,8 @@ export default function ComisionesPage() {
         <div className="ml-auto">
           <Ayuda titulo="¿Cómo funciona?">
             <p><strong>Reglas:</strong> escribe cada comisión como frase. Antes de guardarla, «Probar» te dice cuánto habría ganado cada quien en un mes real.</p>
-            <p><strong>Avance:</strong> lo que lleva ganado cada persona este mes y cuánto le falta para subir de escalón.</p>
-            <p><strong>Pago del mes:</strong> «Calcular» arma la cuenta de cada quien; ciérrala y márcala como pagada.</p>
+            <p><strong>Avance:</strong> lo que lleva ganado cada persona en el periodo actual y cuánto le falta para subir de escalón.</p>
+            <p><strong>Pago:</strong> elige cada cuánto se paga (diario, semanal, quincenal o mensual). «Calcular» arma la cuenta de cada quien; ciérrala y márcala como pagada.</p>
           </Ayuda>
         </div>
       </div>
@@ -294,14 +298,14 @@ function EditorRegla({ inicial, personas, onCerrar, onGuardada }: {
 
         <div className="space-y-2">
           <p className="text-sm font-semibold text-iados-text">Escalones (opcional)</p>
-          <p className="text-xs text-iados-sub">Premia a quien vende más: al pasar cierta cifra en el mes, gana más.</p>
+          <p className="text-xs text-iados-sub">Premia a quien vende más: al pasar cierta cifra en el periodo de pago, gana más.</p>
           {r.escalones.map((e, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 text-sm text-iados-text">
               <span>Desde</span>
               <input type="number" min={0} step="any" value={e.desde} aria-label="Desde"
                 onChange={(ev) => poner({ escalones: r.escalones.map((x, j) => (j === i ? { ...x, desde: Number(ev.target.value) } : x)) })}
                 className="input-touch w-28 tabular-nums" />
-              <span>{r.tipo === 'fijo' ? (rep ? 'entregas' : 'servicios') : 'pesos'} en el mes, gana</span>
+              <span>{r.tipo === 'fijo' ? (rep ? 'entregas' : 'servicios') : 'pesos'} en el periodo, gana</span>
               <input type="number" min={0} step="any" value={e.valor} aria-label="Valor del escalón"
                 onChange={(ev) => poner({ escalones: r.escalones.map((x, j) => (j === i ? { ...x, valor: Number(ev.target.value) } : x)) })}
                 className="input-touch w-24 tabular-nums" />
@@ -340,10 +344,10 @@ function EditorRegla({ inicial, personas, onCerrar, onGuardada }: {
                 </div>
               ))}
               <div className="flex justify-between border-t border-iados-border/50 pt-1.5 text-sm font-bold text-iados-text">
-                <span>Total de {nombreMes(sim.periodo)}</span><span className="tabular-nums">${money(sim.total)}</span>
+                <span>Total de {sim.etiqueta || nombreMes(sim.periodo)}</span><span className="tabular-nums">${money(sim.total)}</span>
               </div>
             </div>
-          ) : <p className="text-sm text-iados-sub">En {nombreMes(sim.periodo)} nadie habría ganado con esta regla.</p>)}
+          ) : <p className="text-sm text-iados-sub">En {sim.etiqueta || nombreMes(sim.periodo)} nadie habría ganado con esta regla.</p>)}
         </div>
       </div>
     </Modal>
@@ -379,11 +383,11 @@ function Avance() {
         )) : <p className="text-sm text-iados-sub p-2">No hay personal registrado.</p>}
       </div>
       {!datos ? (
-        <div className="card"><Vacio icono={<TrendingUp size={28} />} titulo="Elige a una persona" texto="Verás lo que lleva ganado este mes." /></div>
+        <div className="card"><Vacio icono={<TrendingUp size={28} />} titulo="Elige a una persona" texto="Verás lo que lleva ganado en el periodo actual." /></div>
       ) : (
         <div className="space-y-4">
           <Tarjeta>
-            <p className="text-xs uppercase tracking-wide text-iados-sub">{nombreMes(datos.periodo)}</p>
+            <p className="text-xs uppercase tracking-wide text-iados-sub">{datos.etiqueta}</p>
             <p className="text-2xl font-bold text-iados-text">{datos.nombre}</p>
             <div className="grid grid-cols-3 gap-3 mt-3">
               <Cifra etiqueta="Lleva ganado" valor={`$${money(datos.comision)}`} tono="exito" />
@@ -411,7 +415,7 @@ function Avance() {
   );
 }
 
-// ════════════════════════ Pago del mes ════════════════════════
+// ════════════════════════ Pago por periodo ════════════════════════
 const ESTADO: Record<string, { texto: string; tono: 'neutro' | 'aviso' | 'exito' }> = {
   borrador: { texto: 'Por revisar', tono: 'aviso' },
   cerrada: { texto: 'Lista para pagar', tono: 'neutro' },
@@ -420,32 +424,70 @@ const ESTADO: Record<string, { texto: string; tono: 'neutro' | 'aviso' | 'exito'
 
 function Liquidaciones() {
   const { user } = useAuthStore();
-  const [periodo, setPeriodo] = useState(mesActual());
+  const esAdmin = ['superadmin', 'admin'].includes(user?.rol || '');
+  const [periodo, setPeriodo] = useState<string | null>(null); // null = el periodo en curso
   const [datos, setDatos] = useState<any | null>(null);
   const [calculando, setCalculando] = useState(false);
+  const [guardandoCfg, setGuardandoCfg] = useState(false);
   const [abierta, setAbierta] = useState<number | null>(null);
 
-  const cargar = () => comisionesApi.liquidaciones(periodo).then(({ data }) => setDatos(data))
+  const cargar = () => comisionesApi.liquidaciones(periodo || undefined).then(({ data }) => setDatos(data))
     .catch((e) => toast.error(errorDe(e, 'No se pudo cargar')));
   useEffect(() => { cargar(); }, [periodo]);
 
   const calcular = async () => {
+    if (!datos) return;
     setCalculando(true);
-    try { const { data } = await comisionesApi.calcular({ periodo }); setDatos(data); toast.success('Comisiones calculadas'); }
+    try { const { data } = await comisionesApi.calcular({ periodo: datos.periodo }); setDatos(data); toast.success('Comisiones calculadas'); }
     catch (e) { toast.error(errorDe(e, 'No se pudo calcular')); }
     finally { setCalculando(false); }
+  };
+
+  const guardarCfg = async (cambio: { frecuencia?: string; semana_inicio?: number }) => {
+    setGuardandoCfg(true);
+    try {
+      await comisionesApi.guardarConfig(cambio);
+      toast.success('Listo: así se pagará de ahora en adelante');
+      if (periodo === null) cargar(); else setPeriodo(null);
+    } catch (e) { toast.error(errorDe(e, 'No se pudo guardar')); }
+    finally { setGuardandoCfg(false); }
   };
 
   const liqs: any[] = datos?.liquidaciones || [];
   return (
     <div className="space-y-4">
-      <div className="card flex flex-wrap items-end gap-3">
-        <label className="text-sm text-iados-text">Mes
-          <input type="month" value={periodo} max={mesActual()} onChange={(e) => setPeriodo(e.target.value)} className="input-touch block mt-1" />
-        </label>
-        <Boton icono={<Calculator size={18} />} cargando={calculando} onClick={calcular}>Calcular {nombreMes(periodo)}</Boton>
-        <p className="text-xs text-iados-sub w-full">Calcular de nuevo actualiza solo las cuentas «Por revisar»; las cerradas y pagadas no cambian.</p>
-      </div>
+      {datos && (
+        <div className="card space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <CalendarDays size={18} className="text-iados-primary" />
+            <span className="text-sm font-semibold text-iados-text">Se paga</span>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cada cuánto se paga">
+              {FRECUENCIAS.map(([k, t]) => (
+                <button key={k} type="button" role="radio" aria-checked={datos.frecuencia === k} disabled={!esAdmin || guardandoCfg}
+                  onClick={() => datos.frecuencia !== k && guardarCfg({ frecuencia: k })}
+                  className={`px-3 py-2 rounded-xl text-sm font-semibold border disabled:opacity-60 ${datos.frecuencia === k ? 'bg-iados-primary text-white border-iados-primary' : 'border-iados-border text-iados-text'}`}>
+                  {t}
+                </button>
+              ))}
+            </div>
+            {datos.frecuencia === 'semanal' && (
+              <label className="text-sm text-iados-text flex items-center gap-2">la semana empieza en
+                <select value={datos.semana_inicio} disabled={!esAdmin || guardandoCfg} onChange={(e) => guardarCfg({ semana_inicio: Number(e.target.value) })} className="input-touch">
+                  {DIAS.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+          {!esAdmin && <p className="text-xs text-iados-sub">Solo el administrador cambia cada cuánto se paga.</p>}
+          <div className="flex flex-wrap items-center gap-2 border-t border-iados-border/50 pt-3">
+            <button type="button" onClick={() => setPeriodo(datos.anterior)} className="p-2 rounded-xl border border-iados-border text-iados-text hover:bg-iados-card" aria-label="Periodo anterior"><ChevronLeft size={18} /></button>
+            <span className="min-w-0 px-2 text-base font-bold text-iados-text first-letter:uppercase">{datos.etiqueta}</span>
+            <button type="button" disabled={!datos.siguiente} onClick={() => datos.siguiente && setPeriodo(datos.siguiente)} className="p-2 rounded-xl border border-iados-border text-iados-text hover:bg-iados-card disabled:opacity-40" aria-label="Periodo siguiente"><ChevronRight size={18} /></button>
+            <Boton icono={<Calculator size={18} />} cargando={calculando} onClick={calcular} className="ml-auto">Calcular</Boton>
+          </div>
+          <p className="text-xs text-iados-sub">Calcular de nuevo actualiza solo las cuentas «Por revisar»; las cerradas y pagadas no cambian. Lo que ya se pagó en otro periodo no se vuelve a contar.</p>
+        </div>
+      )}
       {datos && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Cifra etiqueta="Comisiones" valor={`$${money(datos.totales.comision)}`} />
@@ -469,7 +511,7 @@ function Liquidaciones() {
           ))}
         </div>
       ) : datos && (
-        <div className="card"><Vacio icono={<FileText size={28} />} titulo={`Sin cuentas de ${nombreMes(periodo)}`} texto="Toca «Calcular» para armarlas con las reglas activas." /></div>
+        <div className="card"><Vacio icono={<FileText size={28} />} titulo={`Sin cuentas de ${datos.etiqueta}`} texto="Toca «Calcular» para armarlas con las reglas activas." /></div>
       )}
       {abierta != null && (
         <DetalleLiquidacion id={abierta} puedeReabrir={['superadmin', 'admin'].includes(user?.rol || '')}
@@ -496,7 +538,7 @@ function DetalleLiquidacion({ id, puedeReabrir, onCerrar, onCambio }: { id: numb
 
   const l = d?.liquidacion;
   return (
-    <Modal titulo={l ? l.beneficiario_nombre : 'Cuenta del mes'} subtitulo={l ? `${nombreMes(l.periodo)} · ${ESTADO[l.estado]?.texto || l.estado}` : undefined}
+    <Modal titulo={l ? l.beneficiario_nombre : 'Cuenta'} subtitulo={l ? `${l.periodo_etiqueta || l.periodo} · ${ESTADO[l.estado]?.texto || l.estado}` : undefined}
       icono={<Banknote size={22} />} onCerrar={onCerrar} ancho="lg"
       pie={l && (
         <>

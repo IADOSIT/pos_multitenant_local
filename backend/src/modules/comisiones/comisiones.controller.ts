@@ -17,6 +17,19 @@ const GESTION = ['superadmin', 'admin', 'manager'];
 export class ComisionesController {
   constructor(private service: ComisionesService) {}
 
+  // ── Cada cuánto se paga (diario, semanal, quincenal o mensual) ─────
+  @Get('config')
+  @Roles(...GESTION)
+  obtenerConfig(@TenantScope() scope) {
+    return this.service.obtenerConfig(scope);
+  }
+
+  @Put('config')
+  @Roles('superadmin', 'admin')
+  guardarConfig(@Body() body, @TenantScope() scope) {
+    return this.service.guardarConfig(body, scope);
+  }
+
   // ── Reglas ──────────────────────────────────────────────────────────
   @Get('reglas')
   @Roles(...GESTION)

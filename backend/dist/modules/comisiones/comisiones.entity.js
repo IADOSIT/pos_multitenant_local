@@ -246,7 +246,8 @@ __decorate([
 ], ComisionDetalle.prototype, "comision", void 0);
 exports.ComisionDetalle = ComisionDetalle = __decorate([
     (0, typeorm_1.Entity)('comision_detalle'),
-    (0, typeorm_1.Index)(['liquidacion_id'])
+    (0, typeorm_1.Index)(['liquidacion_id']),
+    (0, typeorm_1.Index)(['origen', 'origen_id'])
 ], ComisionDetalle);
 let ComisionAjuste = class ComisionAjuste {
 };
