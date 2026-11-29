@@ -49,6 +49,7 @@ import { ServiciosModule } from './modules/servicios/servicios.module';
 import { ComisionesModule } from './modules/comisiones/comisiones.module';
 import { WoocommerceModule } from './modules/woocommerce/woocommerce.module';
 import { AsistenteIaModule } from './modules/asistente-ia/asistente-ia.module';
+import { CobroModule } from './modules/cobro/cobro.module';
 
 // En SERVER LOCAL/EXTERNO: servir desde frontend/dist-prod (build con plantillas).
 // En SERVER OFFLINE (exe instalado): dist-prod no existe → cae a backend/public.
@@ -114,6 +115,7 @@ const _serveStatic = existsSync(_staticRoot);
     ComisionesModule,
     WoocommerceModule,
     AsistenteIaModule,
+    CobroModule,
   ],
   providers: [SchemaSyncService],
 })

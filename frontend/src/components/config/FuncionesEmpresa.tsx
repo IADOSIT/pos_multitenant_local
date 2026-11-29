@@ -15,6 +15,7 @@ const FUNCIONES: { clave: string; nombre: string; texto: string; necesita?: stri
   { clave: 'comisiones_enabled', nombre: 'Comisiones', texto: 'Reglas en frase, avance del mes y pago de empleadas y repartidores.' },
   { clave: 'comisiones_avance_visible', nombre: 'La empleada ve su avance', texto: 'Las cajeras ven cuánto llevan ganado y cuánto les falta para subir de escalón.', necesita: 'comisiones_enabled' },
   { clave: 'woocommerce_enabled', nombre: 'Conexión con WooCommerce', texto: 'Sincroniza existencias y pedidos con la tienda en línea del cliente.' },
+  { clave: 'cobro_enabled', nombre: 'Cobro de suscripción en línea', texto: 'La empresa paga su plan con tarjeta y descarga sus facturas en «Plan». Requiere Superadmin › Cobro configurado.' },
 ];
 const ICONOS: Record<string, any> = { Scissors, Bike, UtensilsCrossed, Store };
 

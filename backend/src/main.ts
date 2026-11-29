@@ -12,7 +12,8 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   // El aviso de WooCommerce se valida con la firma del cuerpo tal cual llegó: solo esa ruta lo guarda.
   const guardarCuerpoCrudo = (req: any, _res: any, buf: Buffer) => {
-    if (String(req.originalUrl || req.url || '').includes('/woocommerce/webhook/')) req.rawBody = buf;
+    const u = String(req.originalUrl || req.url || '');
+    if (u.includes('/woocommerce/webhook/') || u.includes('/cobro/webhook/')) req.rawBody = buf;
   };
   app.use(express.json({ limit: '20mb', verify: guardarCuerpoCrudo }));
   app.use(express.urlencoded({ limit: '20mb', extended: true, verify: guardarCuerpoCrudo }));

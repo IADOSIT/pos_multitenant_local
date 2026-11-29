@@ -17,6 +17,7 @@ exports.BANDERAS_EMPRESA_SOLO_SUPERADMIN = [
     'comisiones_avance_visible',
     'woocommerce_enabled',
     'giro_plantilla',
+    'cobro_enabled',
 ];
 exports.DEPENDENCIAS_EMPRESA = {
     sesiones_enabled: ['servicios_enabled'],
@@ -38,6 +39,7 @@ exports.NOMBRE_BANDERA = {
     comisiones_enabled: 'Comisiones',
     comisiones_avance_visible: 'Avance de comisión visible para la empleada',
     woocommerce_enabled: 'Conexión con WooCommerce',
+    cobro_enabled: 'Cobro de suscripción en línea',
 };
 function parseJson(v) {
     if (v == null)

@@ -562,3 +562,39 @@ export const asistenteIaApi = {
     api.delete('/asistente-ia/config', { params: { empresa_id, tienda_id } }),
   probar: (data: any) => api.post('/asistente-ia/probar', data, { timeout: 90000 }),
 };
+
+// Cobro de suscripción en línea (bandera de empresa `cobro_enabled`; la configuración es solo del superadmin)
+export const cobroApi = {
+  estado: () => api.get('/cobro/estado'),
+  consentimiento: (params: { accion: 'contratar' | 'cambiar_plan' | 'reanudar'; plan?: string; periodicidad?: 'mensual' | 'anual' }) =>
+    api.get('/cobro/consentimiento', { params }),
+  suscribir: (data: { plan: string; periodicidad: 'mensual' | 'anual'; factura?: boolean }) => api.post('/cobro/suscribir', data),
+  confirmar: (sesion: string) => api.post('/cobro/confirmar', { sesion }),
+  cancelar: () => api.post('/cobro/cancelar'),
+  reanudar: () => api.post('/cobro/reanudar'),
+  cambiarPlan: (plan: string) => api.post('/cobro/cambiar-plan', { plan }),
+  portal: () => api.post('/cobro/portal'),
+  preferencias: (data: { whatsapp_avisos: boolean }) => api.put('/cobro/preferencias', data),
+  datosFiscales: (data: any) => api.put('/cobro/datos-fiscales', data),
+  facturar: (pagoId: number) => api.post(`/cobro/pagos/${pagoId}/facturar`, {}, { timeout: 60000 }),
+  descargar: (pagoId: number, formato: 'pdf' | 'xml') =>
+    api.get(`/cobro/pagos/${pagoId}/cfdi/${formato}`, { responseType: 'blob', timeout: 60000 }),
+  // Superadmin
+  config: () => api.get('/cobro/admin/config'),
+  guardarConfig: (data: any) => api.put('/cobro/admin/config', data),
+  probar: (que: 'stripe' | 'facturacion' | 'correo' | 'whatsapp', para?: string) =>
+    api.post(`/cobro/admin/probar/${que}`, para ? { para } : {}, { timeout: 60000 }),
+  plantillasWhatsapp: (crear: boolean) => api.post('/cobro/admin/whatsapp/plantillas', { crear }, { timeout: 60000 }),
+  planes: () => api.get('/cobro/admin/planes'),
+  crearPlan: (data: any) => api.post('/cobro/admin/planes', data),
+  guardarPlan: (clave: string, data: any) => api.put(`/cobro/admin/planes/${clave}`, data),
+  suscripciones: () => api.get('/cobro/admin/suscripciones'),
+  cancelarSuscripcion: (empresaId: number) => api.post(`/cobro/admin/suscripciones/${empresaId}/cancelar`),
+  pagos: () => api.get('/cobro/admin/pagos'),
+  reintentarFactura: (pagoId: number) => api.post(`/cobro/admin/pagos/${pagoId}/reintentar`, {}, { timeout: 60000 }),
+  porAjustar: () => api.get('/cobro/admin/facturas-por-ajustar'),
+  atender: (pagoId: number, data: { resultado: 'cancelada' | 'nota_credito'; nota?: string }) =>
+    api.post(`/cobro/admin/pagos/${pagoId}/atender`, data),
+  cancelarCfdi: (pagoId: number, motivo: '02' | '03') =>
+    api.post(`/cobro/admin/pagos/${pagoId}/cancelar-cfdi`, { motivo }, { timeout: 60000 }),
+};

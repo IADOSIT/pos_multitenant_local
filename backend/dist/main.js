@@ -10,7 +10,8 @@ const licencias_service_1 = require("./modules/licencias/licencias.service");
 async function bootstrap() {
     const app = await core_1.NestFactory.create(app_module_1.AppModule, { bodyParser: false });
     const guardarCuerpoCrudo = (req, _res, buf) => {
-        if (String(req.originalUrl || req.url || '').includes('/woocommerce/webhook/'))
+        const u = String(req.originalUrl || req.url || '');
+        if (u.includes('/woocommerce/webhook/') || u.includes('/cobro/webhook/'))
             req.rawBody = buf;
     };
     app.use(express.json({ limit: '20mb', verify: guardarCuerpoCrudo }));

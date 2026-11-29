@@ -244,6 +244,38 @@ let LicenciasService = class LicenciasService {
         this.olvidarBloqueo(lic.tenant_id);
         return guardada;
     }
+    async extenderPorSuscripcion(tenantId, d) {
+        if (!tenantId || !d?.hasta)
+            return null;
+        const lic = await this.getOrCreateTrial(tenantId);
+        if (lic.permanente || lic.estado === licencia_entity_1.LicenciaEstado.SUSPENDIDA)
+            return lic;
+        const plan = d.plan && PLAN_DEFAULTS[d.plan] ? d.plan : (lic.plan || 'basico');
+        const actual = this.finDelDia(lic.fecha_fin);
+        const nuevo = this.finDelDia(fechaLocal(d.hasta));
+        const hasta = actual && nuevo && actual > nuevo ? actual : nuevo;
+        const mt = d.max_tiendas ?? lic.max_tiendas;
+        const mu = d.max_usuarios ?? lic.max_usuarios;
+        if (lic.estado === licencia_entity_1.LicenciaEstado.ACTIVA && actual && hasta && actual.getTime() === hasta.getTime()
+            && lic.plan === plan && lic.max_tiendas === mt && lic.max_usuarios === mu)
+            return lic;
+        const payload = this.armarPayload({
+            tenant_id: lic.tenant_id,
+            plan,
+            meses: 1,
+            max_tiendas: mt,
+            max_usuarios: mu,
+            features: plan === lic.plan && Array.isArray(lic.features) ? lic.features : undefined,
+            grace_days: lic.grace_days,
+            offline_allowed: lic.offline_allowed,
+            machine_locked: lic.machine_locked,
+        });
+        payload.ff = hasta ? fechaLocal(hasta) : payload.ff;
+        this.applyPayload(lic, payload);
+        const guardada = await this.repo.save(lic);
+        this.olvidarBloqueo(lic.tenant_id);
+        return guardada;
+    }
     finDelDia(fecha) {
         if (!fecha)
             return null;

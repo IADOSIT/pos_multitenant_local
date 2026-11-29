@@ -1,7 +1,7 @@
 import {
   ShoppingCart, LayoutDashboard, ClipboardList, CreditCard, FileBarChart,
   Warehouse, BookOpen, Grid3X3, Users, Store, Settings, Building2, HelpCircle,
-  Activity, QrCode,
+  Activity, QrCode, Landmark,
 } from 'lucide-react';
 
 export interface NavItem {
@@ -30,6 +30,7 @@ export const navItems: NavItem[] = [
   { to: '/admin/configuracion',   icon: Settings,        label: 'Config',     roles: ['superadmin', 'admin'] },
   { to: '/admin/tenants',         icon: Building2,       label: 'Tenants',    roles: ['superadmin'] },
   { to: '/superadmin/monitor',    icon: Activity,        label: 'Monitor',    roles: ['superadmin'] },
+  { to: '/superadmin/cobro',      icon: Landmark,        label: 'Cobro',      roles: ['superadmin'] },
   { to: '/ayuda',                 icon: HelpCircle,      label: 'Ayuda',      roles: ['superadmin', 'admin', 'manager', 'cajero', 'mesero'] },
 ];
 

@@ -20,6 +20,7 @@ export const BANDERAS_EMPRESA_SOLO_SUPERADMIN = [
   'comisiones_avance_visible',
   'woocommerce_enabled',
   'giro_plantilla',
+  'cobro_enabled',
 ] as const;
 
 // Una bandera solo cuenta como encendida si también lo están las que necesita.
@@ -47,6 +48,7 @@ export const NOMBRE_BANDERA: Record<string, string> = {
   comisiones_enabled: 'Comisiones',
   comisiones_avance_visible: 'Avance de comisión visible para la empleada',
   woocommerce_enabled: 'Conexión con WooCommerce',
+  cobro_enabled: 'Cobro de suscripción en línea',
 };
 
 export function parseJson(v: any): any {

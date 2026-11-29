@@ -58,6 +58,7 @@ const servicios_module_1 = require("./modules/servicios/servicios.module");
 const comisiones_module_1 = require("./modules/comisiones/comisiones.module");
 const woocommerce_module_1 = require("./modules/woocommerce/woocommerce.module");
 const asistente_ia_module_1 = require("./modules/asistente-ia/asistente-ia.module");
+const cobro_module_1 = require("./modules/cobro/cobro.module");
 const _distProd = (0, path_1.join)(process.cwd(), '..', 'frontend', 'dist-prod');
 const _staticRoot = (0, fs_1.existsSync)(_distProd)
     ? _distProd
@@ -123,6 +124,7 @@ exports.AppModule = AppModule = __decorate([
             comisiones_module_1.ComisionesModule,
             woocommerce_module_1.WoocommerceModule,
             asistente_ia_module_1.AsistenteIaModule,
+            cobro_module_1.CobroModule,
         ],
         providers: [schema_sync_service_1.SchemaSyncService],
     })

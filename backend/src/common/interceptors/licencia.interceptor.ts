@@ -10,7 +10,7 @@ import { LicenciasService } from '../../modules/licencias/licencias.service';
 const RUTAS_LIBRES = [
   '/api/auth', '/api/licencias', '/api/ventas/sync', '/api/health', '/api/deploy', '/api/mantenimiento',
   '/api/notificaciones', '/api/uploads', '/api/menu-digital/view', '/api/menu-digital/receive',
-  '/api/public/logistica', '/api/public/biometrico', '/api/internal/', '/api/bridge',
+  '/api/public/logistica', '/api/public/biometrico', '/api/internal/', '/api/bridge', '/api/cobro',
 ];
 
 const METODOS_DE_LECTURA = ['GET', 'HEAD', 'OPTIONS'];

@@ -65,7 +65,7 @@ export class ServiciosService {
     if (!emp) throw new NotFoundException('Empresa no encontrada');
     const cfg = parseJson(emp.config_especial);
     const tiendas = await this.db.query('SELECT id, nombre, config_pos FROM tiendas WHERE empresa_id = ? ORDER BY id', [empresaId]);
-    const llavesEmpresa = [...new Set(PLANTILLAS_GIRO.flatMap((p) => Object.keys(p.empresa)))];
+    const llavesEmpresa = [...new Set([...PLANTILLAS_GIRO.flatMap((p) => Object.keys(p.empresa)), ...Object.keys(NOMBRE_BANDERA)])];
     const llavesTienda = Object.keys(NOMBRE_CONFIG_POS);
     return {
       plantillas: lista,

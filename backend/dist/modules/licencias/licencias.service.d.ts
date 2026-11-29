@@ -41,6 +41,12 @@ export declare class LicenciasService {
         offline_allowed?: boolean;
         machine_locked?: boolean;
     }): Promise<Licencia>;
+    extenderPorSuscripcion(tenantId: number, d: {
+        hasta: Date;
+        plan?: string;
+        max_tiendas?: number;
+        max_usuarios?: number;
+    }): Promise<Licencia | null>;
     private finDelDia;
     private vigencia;
     private calcularBloqueo;

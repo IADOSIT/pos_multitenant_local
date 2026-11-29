@@ -62,7 +62,7 @@ let ServiciosService = class ServiciosService {
             throw new common_1.NotFoundException('Empresa no encontrada');
         const cfg = (0, banderas_util_1.parseJson)(emp.config_especial);
         const tiendas = await this.db.query('SELECT id, nombre, config_pos FROM tiendas WHERE empresa_id = ? ORDER BY id', [empresaId]);
-        const llavesEmpresa = [...new Set(plantillas_giro_util_1.PLANTILLAS_GIRO.flatMap((p) => Object.keys(p.empresa)))];
+        const llavesEmpresa = [...new Set([...plantillas_giro_util_1.PLANTILLAS_GIRO.flatMap((p) => Object.keys(p.empresa)), ...Object.keys(banderas_util_1.NOMBRE_BANDERA)])];
         const llavesTienda = Object.keys(plantillas_giro_util_1.NOMBRE_CONFIG_POS);
         return {
             plantillas: lista,

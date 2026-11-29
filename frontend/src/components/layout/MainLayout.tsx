@@ -11,7 +11,7 @@ import { resolveUploadUrl } from '../../api/client';
 import apiClient from '../../api/client';
 import toast from 'react-hot-toast';
 import {
-  Package, LogOut, Menu, X, Database, Lock, Truck, Scale, Store, PanelLeftClose, PanelLeftOpen, Keyboard, Bike, Scissors, Percent, Globe
+  Package, LogOut, Menu, X, Database, Lock, Truck, Scale, Store, PanelLeftClose, PanelLeftOpen, Keyboard, Bike, Scissors, Percent, Globe, Receipt
 } from 'lucide-react';
 import { logisticaApi, basculaApi, empresasApi } from '../../api/endpoints';
 import StockAlertBanner from '../ui/StockAlertBanner';
@@ -64,6 +64,8 @@ const PAGE_TITLES: Record<string, string> = {
   '/servicios': 'Servicios y clientes',
   '/comisiones': 'Comisiones',
   '/woocommerce': 'WooCommerce',
+  '/superadmin/cobro': 'Cobro y facturación',
+  '/plan': 'Plan y facturación',
 };
 
 // Rutas cuyo contenido depende de UNA tienda concreta. Para un superadmin que NO ha
@@ -300,6 +302,8 @@ export default function MainLayout() {
       ? [{ to: '/comisiones', icon: Percent, label: 'Comisiones', roles: ['superadmin', 'admin', 'manager', 'cajero'], badge: false }] : []),
     ...(banderasServ.woocommerce_enabled && user && GESTION_NAV.includes(user.rol)
       ? [{ to: '/woocommerce', icon: Globe, label: 'WooCommerce', roles: GESTION_NAV, badge: false }] : []),
+    ...(banderasServ.cobro_enabled && user && ['superadmin', 'admin'].includes(user.rol)
+      ? [{ to: '/plan', icon: Receipt, label: 'Plan', roles: ['superadmin', 'admin'], badge: false }] : []),
   ];
   const conExtras = extrasEmpresa.length
     ? (() => {

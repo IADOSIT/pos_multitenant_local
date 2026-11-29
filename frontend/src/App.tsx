@@ -18,6 +18,8 @@ const CategoriasAdmin = lazy(() => import('./pages/admin/CategoriasAdmin'));
 const UsuariosAdmin = lazy(() => import('./pages/superadmin/UsuariosAdmin'));
 const TenantsAdmin = lazy(() => import('./pages/superadmin/TenantsAdmin'));
 const MonitorPage = lazy(() => import('./pages/superadmin/MonitorPage'));
+const CobroAdmin = lazy(() => import('./pages/superadmin/CobroAdmin'));
+const PlanPage = lazy(() => import('./pages/plan/PlanPage'));
 const TicketsConfig = lazy(() => import('./pages/admin/TicketsConfig'));
 const PedidosPage = lazy(() => import('./pages/pedidos/PedidosPage'));
 const ConfiguracionPage = lazy(() => import('./pages/admin/ConfiguracionPage'));
@@ -139,6 +141,12 @@ export default function App() {
           } />
           <Route path="superadmin/monitor" element={
             <PrivateRoute roles={['superadmin']}><MonitorPage /></PrivateRoute>
+          } />
+          <Route path="superadmin/cobro" element={
+            <PrivateRoute roles={['superadmin']}><CobroAdmin /></PrivateRoute>
+          } />
+          <Route path="plan" element={
+            <PrivateRoute roles={['superadmin', 'admin']}><PlanPage /></PrivateRoute>
           } />
           <Route path="inventario-dual" element={
             <PrivateRoute roles={['superadmin', 'admin', 'manager', 'cajero']}>
