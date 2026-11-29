@@ -77,6 +77,10 @@ export class TicketsService {
     return text
       .normalize('NFD')                      // descompone á → a + ́
       .replace(/[\u0300-\u036f]/g, '')        // elimina diacríticos (tildes, diéresis, etc.)
+      .replace(/[¡¿]/g, '')                  // "¡Gracias!" → "Gracias!" (no "?Gracias!")
+      .replace(/[·•–—]/g, '-')               // separadores y guiones largos
+      .replace(/[“”«»]/g, '"')
+      .replace(/[‘’]/g, "'")
       .replace(/[^\x00-\x7F]/g, '?');         // cualquier otro no-ASCII → ?
   }
 

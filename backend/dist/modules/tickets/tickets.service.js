@@ -84,6 +84,10 @@ let TicketsService = class TicketsService {
         return text
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[¡¿]/g, '')
+            .replace(/[·•–—]/g, '-')
+            .replace(/[“”«»]/g, '"')
+            .replace(/[‘’]/g, "'")
             .replace(/[^\x00-\x7F]/g, '?');
     }
     renderTotal(totalMXN, w, moneda) {
