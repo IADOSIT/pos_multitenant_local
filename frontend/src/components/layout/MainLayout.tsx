@@ -257,6 +257,7 @@ export default function MainLayout() {
   };
 
   const baseFiltered = navItems.filter((n) => {
+    if (n.soloArriba) return false;
     if (!user) return false;
     if (!n.roles.includes(user.rol)) return false;
     // Mesas: oculto mientras la tienda no tenga mesas o el superadmin lo apague (Conf. Especial).

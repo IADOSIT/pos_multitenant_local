@@ -70,7 +70,7 @@ import { Interruptor } from '../../components/ui/kit';
 // de LA TIENDA seleccionada + un recalculo de sidebar_permisos. Nunca toca
 // empresa/tenant — solo se aplica al `form` que ya guarda handleSave() vía
 // tiendasApi.update(selected.id, ...).
-const SIDEBAR_ALL_ROUTES = ['/pos', '/dashboard', '/pedidos', '/caja', '/reportes', '/inventario', '/catalogos', '/admin/mesas', '/admin/usuarios', '/admin/tienda-en-linea', '/admin/configuracion', '/ayuda'];
+const SIDEBAR_ALL_ROUTES = ['/pos', '/dashboard', '/pedidos', '/caja', '/reportes', '/inventario', '/catalogos', '/admin/mesas', '/admin/usuarios', '/admin/tienda-en-linea', '/admin/configuracion'];
 const SIDEBAR_ROLES = ['cajero', 'mesero', 'manager', 'admin'];
 
 interface BusinessPreset {

@@ -10,6 +10,8 @@ export interface NavItem {
   label: string;
   roles: string[];
   badge?: boolean;
+  /** Va en la barra superior (icono ?), no en el menu lateral. */
+  soloArriba?: boolean;
 }
 
 // Fuente unica del menu lateral. Vivia dentro de MainLayout; se extrajo para que
@@ -31,7 +33,7 @@ export const navItems: NavItem[] = [
   { to: '/admin/tenants',         icon: Building2,       label: 'Tenants',    roles: ['superadmin'] },
   { to: '/superadmin/monitor',    icon: Activity,        label: 'Monitor',    roles: ['superadmin'] },
   { to: '/superadmin/cobro',      icon: Landmark,        label: 'Cobro',      roles: ['superadmin'] },
-  { to: '/ayuda',                 icon: HelpCircle,      label: 'Ayuda',      roles: ['superadmin', 'admin', 'manager', 'cajero', 'mesero'] },
+  { to: '/ayuda',                 icon: HelpCircle,      label: 'Ayuda',      roles: ['superadmin', 'admin', 'manager', 'cajero', 'mesero'], soloArriba: true },
 ];
 
 const ETIQUETAS = new Map(navItems.map(i => [i.to, i.label]));

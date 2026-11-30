@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { BookOpen } from 'lucide-react';
+import { HelpCircle } from 'lucide-react';
 import EstadoOffline from '../pos/EstadoOffline';
 import BotonAsistente from '../asistente/BotonAsistente';
 import EnVivoUsuarios from './EnVivoUsuarios';
@@ -17,15 +17,15 @@ export default function AccionesHeader({ compacto = false }: { compacto?: boolea
       <BotonAsistente compacto={compacto} />
       <NavLink
         to="/ayuda"
-        title="Ayuda y manual"
-        aria-label="Ayuda y manual"
+        title="Ayuda"
+        aria-label="Ayuda"
         className={({ isActive }) => compacto
           ? `p-1.5 rounded-lg transition-colors ${isActive ? 'text-white bg-iados-primary/25' : 'text-slate-400 hover:text-white'}`
           : `h-9 w-9 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
             isActive ? 'bg-iados-primary/25 border-iados-primary/60 text-white' : 'border-slate-600 text-slate-300 hover:text-white hover:border-iados-primary'
           }`}
       >
-        <BookOpen size={compacto ? 20 : 16} />
+        <HelpCircle size={compacto ? 20 : 18} />
       </NavLink>
     </div>
   );
