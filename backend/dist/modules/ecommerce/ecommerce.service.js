@@ -119,6 +119,8 @@ let EcommerceService = EcommerceService_1 = class EcommerceService {
             { id: 'iados-albercas', nombre: 'iaDoS Albercas', descripcion: 'Químicos para alberca: teal de azulejo, tipografía Archivo y comparador de pH que lleva al producto', modo: 'light', colorPrimary: '#017a86', colorBg: '#f2f8f9' },
             { id: 'iados-abarrotes', nombre: 'iaDoS Abarrotes', descripcion: 'Abarrotes/frutas y verduras: verde fresco, tipografía Fredoka, vista rápida y agregar al carrito sin salir del listado', modo: 'light', colorPrimary: '#2f9e44', colorBg: '#f6faf1' },
             { id: 'iados-boutique', nombre: 'iaDoS Boutique', descripcion: 'Novedades y moda para mujer: rosa fucsia con pincelada morada, tipografía Bodoni Moda + Jost, tarjetas editoriales y vista rápida', modo: 'light', colorPrimary: '#e8367f', colorBg: '#fff6fa' },
+            { id: 'iados-futuro', nombre: 'iaDoS Futuro', descripcion: 'Tecnología del futuro: portada luminosa con productos flotando, menú en cápsula, acento naranja y colecciones en tarjetas', modo: 'light', colorPrimary: '#f97316', colorBg: '#f4f6fb' },
+            { id: 'iados-plaza', nombre: 'iaDoS Plaza', descripcion: 'Marketplace: encabezado azul noche, categorías en círculos, ofertas relámpago con reloj y opiniones de clientes', modo: 'light', colorPrimary: '#6d28d9', colorBg: '#f5f6fb' },
             { id: 'iados-movilidad', nombre: 'iaDoS Movilidad', descripcion: 'Autopartes y autos: taller oscuro con ámbar de señalamiento, tipografía Rajdhani y buscador por marca/modelo/año', modo: 'dark', colorPrimary: '#ffb020', colorBg: '#12151a' },
         ];
     }
@@ -152,7 +154,8 @@ let EcommerceService = EcommerceService_1 = class EcommerceService {
       SELECT p.id, p.nombre, p.sku, p.imagen_url, p.precio, p.disponible,
              p.controla_stock, p.stock_actual, c.nombre AS categoria_nombre,
              COALESCE(ep.visible_ecommerce, 1) AS visible_ecommerce,
-             COALESCE(ep.orden_ecommerce, 0) AS orden_ecommerce
+             COALESCE(ep.orden_ecommerce, 0) AS orden_ecommerce,
+             ep.precio_antes
       FROM productos p
       LEFT JOIN categorias c ON c.id = p.categoria_id
       LEFT JOIN ecommerce_producto_config ep ON ep.producto_id = p.id
@@ -170,6 +173,7 @@ let EcommerceService = EcommerceService_1 = class EcommerceService {
             ...r,
             visible_ecommerce: !!Number(r.visible_ecommerce),
             orden_ecommerce: Number(r.orden_ecommerce) || 0,
+            precio_antes: r.precio_antes == null ? null : Number(r.precio_antes),
         }));
     }
     async guardarEscaparate(scope, items) {
@@ -180,6 +184,10 @@ let EcommerceService = EcommerceService_1 = class EcommerceService {
                 data.visible_ecommerce = it.visible_ecommerce;
             if (typeof it.orden_ecommerce === 'number')
                 data.orden_ecommerce = Math.max(0, Math.trunc(it.orden_ecommerce));
+            if (it.precio_antes === null || typeof it.precio_antes === 'number') {
+                const v = Number(it.precio_antes);
+                data.precio_antes = Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+            }
             if (!Object.keys(data).length)
                 continue;
             await this.upsertProductoConfig(scope, it.producto_id, data);

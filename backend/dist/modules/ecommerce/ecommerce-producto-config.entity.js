@@ -39,6 +39,10 @@ __decorate([
     __metadata("design:type", Number)
 ], EcommerceProductoConfig.prototype, "qty_min_mayoreo", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'decimal', precision: 10, scale: 2, nullable: true }),
+    __metadata("design:type", Object)
+], EcommerceProductoConfig.prototype, "precio_antes", void 0);
+__decorate([
     (0, typeorm_1.Column)({ default: true }),
     __metadata("design:type", Boolean)
 ], EcommerceProductoConfig.prototype, "visible_ecommerce", void 0);

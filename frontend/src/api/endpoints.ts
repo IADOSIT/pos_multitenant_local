@@ -126,7 +126,7 @@ export const ecommerceApi = {
   bulkVisibilidad: (ids: number[], visible: boolean) => api.post('/ecommerce/productos/bulk-visibilidad', { ids, visible }),
   // Escaparate: que productos se ven en la tienda en linea y en que orden.
   listEscaparate: (params?: { buscar?: string; limit?: number }) => api.get('/ecommerce/escaparate', { params }),
-  saveEscaparate: (items: { producto_id: number; visible_ecommerce?: boolean; orden_ecommerce?: number }[]) =>
+  saveEscaparate: (items: { producto_id: number; visible_ecommerce?: boolean; orden_ecommerce?: number; precio_antes?: number | null }[]) =>
     api.put('/ecommerce/escaparate', { items }),
   // Pedidos
   listPedidos: (params?: any) => api.get('/ecommerce/pedidos', { params }),

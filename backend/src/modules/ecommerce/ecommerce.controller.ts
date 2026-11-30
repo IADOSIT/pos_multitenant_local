@@ -97,7 +97,7 @@ export class EcommerceController {
   @Roles('superadmin', 'admin')
   guardarEscaparate(
     @TenantScope() scope,
-    @Body() body: { items: { producto_id: number; visible_ecommerce?: boolean; orden_ecommerce?: number }[] },
+    @Body() body: { items: { producto_id: number; visible_ecommerce?: boolean; orden_ecommerce?: number; precio_antes?: number | null }[] },
   ) {
     return this.service.guardarEscaparate(scope, body?.items || []);
   }

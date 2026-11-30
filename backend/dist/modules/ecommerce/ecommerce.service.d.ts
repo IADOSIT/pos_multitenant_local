@@ -34,6 +34,7 @@ export declare class EcommerceService {
         producto_id: number;
         visible_ecommerce?: boolean;
         orden_ecommerce?: number;
+        precio_antes?: number | null;
     }[]): Promise<{
         actualizados: number;
     }>;

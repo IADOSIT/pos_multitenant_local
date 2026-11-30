@@ -27,11 +27,37 @@ interface Fila {
   categoria_nombre: string | null;
   visible_ecommerce: boolean;
   orden_ecommerce: number;
+  precio_antes: number | null;
+}
+
+type Original = { visible: boolean; orden: number; antes: number | null };
+const foto = (f: Fila): Original => ({ visible: f.visible_ecommerce, orden: f.orden_ecommerce, antes: f.precio_antes ?? null });
+
+/** Precio anterior opcional: si es mayor al precio actual, la tienda lo muestra tachado con su % de descuento. */
+function PrecioAntes({ f, onCambio }: { f: Fila; onCambio: (v: number | null) => void }) {
+  const precio = Number(f.precio) || 0;
+  const antes = f.precio_antes ?? 0;
+  const pct = antes > precio && precio > 0 ? Math.round((1 - precio / antes) * 100) : 0;
+  return (
+    <label className="hidden sm:flex items-center gap-1 shrink-0" title="Precio anterior (opcional). Si es mayor al precio actual, la tienda lo muestra tachado con su % de descuento.">
+      <span className="text-[10px] text-slate-500">Antes $</span>
+      <input
+        key={String(f.precio_antes ?? '')} type="number" min={0} step="0.01" inputMode="decimal"
+        defaultValue={f.precio_antes ?? ''}
+        onBlur={e => {
+          const v = parseFloat(e.target.value);
+          onCambio(Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null);
+        }}
+        className="w-20 bg-slate-700 border border-slate-600 rounded px-1.5 py-1 text-xs text-white focus:outline-none focus:border-blue-500"
+      />
+      <span className={`w-9 text-[10px] font-semibold ${pct ? 'text-emerald-400' : 'text-slate-600'}`}>{pct ? `-${pct}%` : ''}</span>
+    </label>
+  );
 }
 
 export default function EscaparateTab() {
   const [filas, setFilas] = useState<Fila[]>([]);
-  const [original, setOriginal] = useState<Record<number, { visible: boolean; orden: number }>>({});
+  const [original, setOriginal] = useState<Record<number, Original>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [buscar, setBuscar] = useState('');
@@ -42,7 +68,7 @@ export default function EscaparateTab() {
       const { data } = await ecommerceApi.listEscaparate({ limit: 400 });
       const rows: Fila[] = data || [];
       setFilas(rows);
-      setOriginal(Object.fromEntries(rows.map(r => [r.id, { visible: r.visible_ecommerce, orden: r.orden_ecommerce }])));
+      setOriginal(Object.fromEntries(rows.map(r => [r.id, foto(r)])));
     } catch {
       toast.error('No se pudo cargar el catálogo');
     }
@@ -67,7 +93,7 @@ export default function EscaparateTab() {
   const cambios = useMemo(
     () => filas.filter(f => {
       const o = original[f.id];
-      return !o || o.visible !== f.visible_ecommerce || o.orden !== f.orden_ecommerce;
+      return !o || o.visible !== f.visible_ecommerce || o.orden !== f.orden_ecommerce || o.antes !== (f.precio_antes ?? null);
     }),
     [filas, original],
   );
@@ -109,9 +135,10 @@ export default function EscaparateTab() {
           producto_id: f.id,
           visible_ecommerce: f.visible_ecommerce,
           orden_ecommerce: f.orden_ecommerce,
+          precio_antes: f.precio_antes ?? null,
         })),
       );
-      setOriginal(Object.fromEntries(filas.map(f => [f.id, { visible: f.visible_ecommerce, orden: f.orden_ecommerce }])));
+      setOriginal(Object.fromEntries(filas.map(f => [f.id, foto(f)])));
       toast.success('Escaparate actualizado');
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Error al guardar el escaparate');
@@ -168,6 +195,7 @@ export default function EscaparateTab() {
               <p className="text-sm text-white truncate">{f.nombre}</p>
               <p className="text-[11px] text-slate-500 truncate">{f.categoria_nombre || 'Sin categoría'}{f.sku ? ` · ${f.sku}` : ''}</p>
             </div>
+            <PrecioAntes f={f} onCambio={v => patch(f.id, { precio_antes: v })} />
             <div className="flex items-center gap-1 shrink-0">
               <button onClick={() => mover(i, -1)} disabled={i === 0}
                 className="p-1.5 bg-slate-700 hover:bg-slate-600 disabled:opacity-30 rounded text-slate-300"><ArrowUp size={13} /></button>
@@ -198,6 +226,7 @@ export default function EscaparateTab() {
                 <p className="text-sm text-white truncate">{f.nombre}</p>
                 <p className="text-[11px] text-slate-500 truncate">{f.categoria_nombre || 'Sin categoría'}{f.sku ? ` · ${f.sku}` : ''}</p>
               </div>
+              <PrecioAntes f={f} onCambio={v => patch(f.id, { precio_antes: v })} />
               <button onClick={() => patch(f.id, { visible_ecommerce: !f.visible_ecommerce })}
                 title={f.visible_ecommerce ? 'Se ve en la tienda' : 'Oculto en la tienda'}
                 className={`p-1.5 rounded shrink-0 bg-slate-700 hover:bg-slate-600 ${f.visible_ecommerce ? 'text-green-400' : 'text-slate-500'}`}>
@@ -212,6 +241,7 @@ export default function EscaparateTab() {
           {!resto.length && <p className="text-xs text-slate-400">No hay productos que coincidan con la búsqueda.</p>}
         </div>
         <p className="text-[11px] text-slate-500">
+          «Antes $» es opcional: si lo pones mayor al precio, la tienda muestra el precio tachado y el % de descuento (plantillas Futuro y Plaza).
           Ocultar un producto lo quita de la tienda en línea; en el POS sigue igual. Una categoría deja de mostrarse sola cuando ninguno de sus productos es visible.
         </p>
       </div>

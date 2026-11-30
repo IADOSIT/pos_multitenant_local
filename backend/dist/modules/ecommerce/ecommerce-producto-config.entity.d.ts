@@ -5,6 +5,7 @@ export declare class EcommerceProductoConfig {
     empresa_id: number;
     precio_mayoreo: number;
     qty_min_mayoreo: number;
+    precio_antes: number | null;
     visible_ecommerce: boolean;
     descripcion_larga: string;
     imagenes_extra: string[];

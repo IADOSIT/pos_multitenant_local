@@ -37,6 +37,8 @@ const TEMAS_PREVIEW: Record<string, { bg: string; primary: string; secondary: st
   'iados-abarrotes': { bg: '#f6faf1', primary: '#2f9e44', secondary: '#1b2b1e', text: '#1b2b1e', border: '#dfeed0', nombre: 'iaDoS Abarrotes', desc: 'Abarrotes · Verde fresco + vista rápida' },
   'iados-albercas':     { bg: '#f2f8f9', primary: '#017a86', secondary: '#0a2a33', text: '#0a2a33', border: '#d3e3e6', nombre: 'iaDoS Albercas',     desc: 'Albercas · Teal + Archivo' },
   'iados-boutique':     { bg: '#fff6fa', primary: '#e8367f', secondary: '#1b1016', text: '#1b1016', border: '#f7d7e5', nombre: 'iaDoS Boutique',      desc: 'Novedades mujer · Rosa + Bodoni' },
+  'iados-futuro':       { bg: '#f4f6fb', primary: '#f97316', secondary: '#0f1b3d', text: '#0f1b3d', border: '#e3e8f2', nombre: 'iaDoS Futuro',       desc: 'Tecnología · Naranja + productos flotando' },
+  'iados-plaza':        { bg: '#f5f6fb', primary: '#6d28d9', secondary: '#0b1033', text: '#14163a', border: '#e4e5f1', nombre: 'iaDoS Plaza',        desc: 'Marketplace · Violeta + ofertas con reloj' },
   'iados-movilidad':    { bg: '#12151a', primary: '#ffb020', secondary: '#0b0d11', text: '#e9edf2', border: '#242a33', nombre: 'iaDoS Movilidad',    desc: 'Autopartes · Ámbar + Rajdhani' },
 };
 
@@ -117,6 +119,9 @@ const DEFAULT_LOTES = { activo: false, paso: 10, nota: '' };
 
 const PASOS_LOTE = [10, 20, 50, 100, 500] as const;
 
+const MAX_OPINIONES = 6;
+const DEFAULT_TESTIMONIOS = { activo: false, items: [] as { nombre: string; texto: string; calificacion: number }[] };
+
 function Toggle({ on, onClick, color = 'text-green-400' }: { on: boolean; onClick: () => void; color?: string }) {
   return (
     <button onClick={onClick} className={`transition-colors ${on ? color : 'text-slate-500'}`}>
@@ -147,6 +152,7 @@ export default function TiendaEnLineaPage() {
       banners: DEFAULT_BANNERS,
       cotizaciones: DEFAULT_COTIZACIONES,
       lotes: DEFAULT_LOTES,
+      testimonios: DEFAULT_TESTIMONIOS,
     },
   });
   const [subiendoBanner, setSubiendoBanner] = useState(false);
@@ -195,7 +201,7 @@ export default function TiendaEnLineaPage() {
     finally { setAvanzandoKey(null); }
   };
 
-  function setPref(path: 'promociones' | 'envio_gratis' | 'contacto' | 'banners' | 'cotizaciones' | 'lotes', patch: any) {
+  function setPref(path: 'promociones' | 'envio_gratis' | 'contacto' | 'banners' | 'cotizaciones' | 'lotes' | 'testimonios', patch: any) {
     setForm((f: any) => ({ ...f, preferencias: { ...f.preferencias, [path]: { ...f.preferencias?.[path], ...patch } } }));
   }
 
@@ -203,6 +209,12 @@ export default function TiendaEnLineaPage() {
   const bannerImgs = (): any[] => form.preferencias?.banners?.imagenes || [];
 
   function setBannerImgs(imagenes: any[]) { setPref('banners', { imagenes }); }
+
+  // ── Opiniones de clientes (plantilla Plaza; vacías = la sección no aparece) ──
+  const opiniones = (): { nombre: string; texto: string; calificacion: number }[] => form.preferencias?.testimonios?.items || [];
+  function setOpinion(i: number, patch: any) {
+    setPref('testimonios', { items: opiniones().map((o, j) => (j === i ? { ...o, ...patch } : o)) });
+  }
 
   function editarBanner(i: number, patch: any) {
     setBannerImgs(bannerImgs().map((b, idx) => (idx === i ? { ...b, ...patch } : b)));
@@ -321,6 +333,10 @@ export default function TiendaEnLineaPage() {
             },
             cotizaciones: { ...DEFAULT_COTIZACIONES, ...(data.preferencias?.cotizaciones || {}) },
             lotes: { ...DEFAULT_LOTES, ...(data.preferencias?.lotes || {}) },
+            testimonios: {
+              ...DEFAULT_TESTIMONIOS, ...(data.preferencias?.testimonios || {}),
+              items: data.preferencias?.testimonios?.items || [],
+            },
           },
         });
       }
@@ -611,6 +627,44 @@ export default function TiendaEnLineaPage() {
                 {form.tema_id === id && <div className="absolute top-1 right-1 bg-blue-500 rounded-full p-0.5"><Check size={8} className="text-white" /></div>}
               </button>
             ))}
+          </div>
+
+          {/* Opiniones de clientes: solo las pinta la plantilla iaDoS Plaza; sin opiniones la sección no sale */}
+          <div className="border-t border-slate-700 pt-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-white flex items-center gap-2"><Megaphone size={14} /> Opiniones de clientes</p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Comentarios reales de tus clientes. Los muestra la plantilla iaDoS Plaza; si está apagado o vacío, la sección no aparece.
+                </p>
+              </div>
+              <Toggle on={!!form.preferencias?.testimonios?.activo} color="text-amber-400"
+                onClick={() => setPref('testimonios', { activo: !form.preferencias?.testimonios?.activo })} />
+            </div>
+            {form.preferencias?.testimonios?.activo && (
+              <div className="space-y-2">
+                {opiniones().map((o, i) => (
+                  <div key={i} className="bg-slate-900/60 rounded-lg p-2.5 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <input value={o.nombre} onChange={e => setOpinion(i, { nombre: e.target.value.slice(0, 40) })}
+                        placeholder="Nombre del cliente (ej. Ana G.)" className={inputCls} />
+                      <select value={o.calificacion || 5} onChange={e => setOpinion(i, { calificacion: +e.target.value })}
+                        className="bg-slate-700 border border-slate-600 rounded-lg px-2 py-2 text-sm text-amber-300 focus:outline-none focus:border-blue-500" title="Calificación que dio el cliente">
+                        {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{'★'.repeat(n)}</option>)}
+                      </select>
+                      <button onClick={() => setPref('testimonios', { items: opiniones().filter((_, j) => j !== i) })} title="Quitar opinión"
+                        className="p-2 bg-slate-700 hover:bg-red-600 rounded-lg text-slate-300 shrink-0"><Trash2 size={14} /></button>
+                    </div>
+                    <textarea value={o.texto} onChange={e => setOpinion(i, { texto: e.target.value.slice(0, 220) })} rows={2}
+                      placeholder="Lo que dijo el cliente" className={inputCls} />
+                  </div>
+                ))}
+                {opiniones().length < MAX_OPINIONES && (
+                  <button onClick={() => setPref('testimonios', { items: [...opiniones(), { nombre: '', texto: '', calificacion: 5 }] })}
+                    className="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs rounded-lg">+ Agregar opinión</button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Imagen de portada: fondo del recuadro grande del inicio (columna banner_url) */}

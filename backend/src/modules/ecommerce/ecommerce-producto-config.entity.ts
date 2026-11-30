@@ -22,6 +22,10 @@ export class EcommerceProductoConfig {
   @Column({ nullable: true })
   qty_min_mayoreo: number;
 
+  /** Precio de lista anterior (opcional). Si es mayor al precio actual, la tienda lo muestra tachado con su % de descuento. */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  precio_antes: number | null;
+
   @Column({ default: true })
   visible_ecommerce: boolean;
 
