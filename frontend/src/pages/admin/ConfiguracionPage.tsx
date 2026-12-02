@@ -48,6 +48,7 @@ const MEDIDAS_ETIQUETA: { w: number; h: number; etiqueta: string }[] = [
   { w: 62, h: 29, etiqueta: '62 x 29 mm (Brother DK-1209)' },
   { w: 90, h: 29, etiqueta: '90 x 29 mm (Brother DK-1201)' },
   { w: 62, h: 25, etiqueta: '62 mm continuo, corte a 25 mm (Brother DK-2205)' },
+  { w: 62, h: 35, etiqueta: '62 mm continuo, corte a 35 mm (Brother DK-2205 / DK-2251)' },
 ];
 
 type CampoKey = 'nombre' | 'telefono' | 'email' | 'direccion' | 'empresa' | 'notas';

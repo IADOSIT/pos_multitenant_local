@@ -5,7 +5,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       args:
-        CACHE_BUST: "20261202-kiosko-peso-manual"
+        CACHE_BUST: "20261202-etiqueta-62x35-bridge-161"
     container_name: pos-iados-api
     restart: unless-stopped
     ports:
@@ -56,7 +56,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        CACHE_BUST: "20261202-kiosko-peso-manual"
+        CACHE_BUST: "20261202-etiqueta-62x35-bridge-161"
     container_name: pos-iados-web
     restart: unless-stopped
     ports:

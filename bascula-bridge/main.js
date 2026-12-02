@@ -665,11 +665,17 @@ function htmlEtiqueta(payload, anchoMm, altoMm) {
   const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
-  const barrasAncho = Math.max(20, anchoMm - 5);
-  const barrasAlto = Math.min(12, Math.max(6, Math.round(altoMm * 0.3)));
-  const barras = ean13Svg(payload.barcode, `${barrasAncho}mm`, `${barrasAlto}mm`);
+  // La Brother QL no imprime los primeros ni los ultimos ~2 mm de cada corte en rollo
+  // continuo: con el margen de 1.2 mm del navegador se comia la mitad del nombre y los
+  // numeros del codigo. Por eso aqui (solo USB) el margen vertical es de 3 mm, y el
+  // codigo de barras toma el alto que quede libre despues de los textos.
+  const margenV = 3;
   const k = Math.min(1.2, Math.max(0.72, anchoMm / 50));
   const pt = (base) => `${(base * k).toFixed(1)}pt`;
+  const textosMm = (8 * 1.05 + 13 + 6 * 1.4) * k * 0.3528; // nombre + importe + numeros, en mm
+  const barrasAncho = Math.max(20, anchoMm - 6);
+  const barrasAlto = Math.min(12, Math.max(5, Math.floor(altoMm - 2 * margenV - textosMm - 1)));
+  const barras = ean13Svg(payload.barcode, `${barrasAncho}mm`, `${barrasAlto}mm`);
 
   // El precio por kilo no existia en los payload viejos: si no viene, se deduce del
   // peso y el importe antes que imprimir "$0.00/kg" en la etiqueta del cliente.
@@ -686,7 +692,7 @@ function htmlEtiqueta(payload, anchoMm, altoMm) {
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 1.2mm 2mm;
+    padding: ${margenV}mm 3mm;
     width: ${anchoMm}mm;
     height: ${altoMm}mm;
     font-family: Arial, Helvetica, sans-serif;
