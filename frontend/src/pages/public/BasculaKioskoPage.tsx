@@ -59,6 +59,32 @@ function TecladoEnPantalla({ onKey, onBackspace, onSpace, onClose }: {
   );
 }
 
+// Teclado numerico para capturar el peso a mano cuando esta PC tiene la bascula
+// "Apagada" (Configuracion -> Bascula). Es decision del admin de la tienda, por PC.
+const TECLAS_PESO = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+const MAX_KG = 999.999;
+
+function TecladoPeso({ onTecla, onBorrarTodo }: { onTecla: (k: string) => void; onBorrarTodo: () => void }) {
+  return (
+    <div className="w-full max-w-xs space-y-2">
+      <div className="grid grid-cols-3 gap-2">
+        {TECLAS_PESO.map((k) => (
+          <button
+            key={k}
+            onClick={() => onTecla(k)}
+            className="h-14 rounded-xl bg-slate-800 hover:bg-slate-700 text-2xl font-bold active:scale-95 transition-transform flex items-center justify-center"
+          >
+            {k === '⌫' ? <Delete size={22} /> : k}
+          </button>
+        ))}
+      </div>
+      <button onClick={onBorrarTodo} className="w-full h-11 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 text-sm font-semibold">
+        Borrar peso
+      </button>
+    </div>
+  );
+}
+
 export default function BasculaKioskoPage() {
   const { user } = useAuthStore();
   const tiendaId = user?.tienda_id;
@@ -78,6 +104,23 @@ export default function BasculaKioskoPage() {
   // enfrente se cuela en la pantalla del cliente.
   const [origen] = useState(() => leerOrigen());
   const hayPuenteRef = useRef(false);
+  // Bascula "Apagada" en esta PC: el peso se captura con el teclado de la pantalla.
+  const manual = origen.modo === 'apagado';
+  const [pesoTexto, setPesoTexto] = useState('');
+
+  const teclaPeso = (k: string) => {
+    let t = pesoTexto;
+    if (k === '⌫') t = t.slice(0, -1);
+    else if (k === '.') { if (t.includes('.')) return; t = (t || '0') + '.'; }
+    else {
+      if (t.includes('.') && t.split('.')[1].length >= 3) return;
+      t = t === '0' ? k : t + k;
+    }
+    const n = Number(t) || 0;
+    if (n > MAX_KG) return;
+    setPesoTexto(t);
+    setPesoKg(n);
+  };
 
   useEffect(() => {
     if (!tiendaId) return;
@@ -137,6 +180,7 @@ export default function BasculaKioskoPage() {
   const seleccionarProducto = (p: ProductoKg) => {
     setSeleccionado(p);
     setPesoKg(0);
+    setPesoTexto('');
     setStep('weighing');
   };
 
@@ -145,6 +189,7 @@ export default function BasculaKioskoPage() {
     setSeleccionado(null);
     setResultado(null);
     setPesoKg(0);
+    setPesoTexto('');
   };
 
   const confirmarPesaje = async () => {
@@ -193,8 +238,8 @@ export default function BasculaKioskoPage() {
           <h1 className="text-xl font-bold">Báscula — Frutas y Verduras</h1>
         </div>
         <div className="flex items-center gap-2">
-          <div className={`w-2 h-2 rounded-full ${connected ? 'bg-green-500' : 'bg-yellow-500 animate-pulse'}`} />
-          <span className="text-xs text-slate-500">{connected ? 'Báscula conectada' : 'Conectando...'}</span>
+          <div className={`w-2 h-2 rounded-full ${manual ? 'bg-slate-500' : connected ? 'bg-green-500' : 'bg-yellow-500 animate-pulse'}`} />
+          <span className="text-xs text-slate-500">{manual ? 'Peso manual' : connected ? 'Báscula conectada' : 'Conectando...'}</span>
         </div>
       </div>
 
@@ -270,15 +315,15 @@ export default function BasculaKioskoPage() {
 
       {/* Pesando */}
       {(step === 'weighing' || step === 'printing') && seleccionado && (
-        <div className="flex flex-col items-center justify-center py-16 px-6 gap-6">
+        <div className={`flex flex-col items-center justify-center px-6 ${manual ? 'py-8 gap-4' : 'py-16 gap-6'}`}>
           <button onClick={volverAlGrid} className="absolute top-24 left-6 text-slate-500 flex items-center gap-1 text-sm">
             <ArrowLeft size={16} /> Volver
           </button>
 
           <p className="text-2xl font-bold">{seleccionado.nombre}</p>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl px-12 py-10 flex flex-col items-center gap-2">
-            <p className="text-xs text-slate-500 uppercase tracking-widest">Peso</p>
+          <div className={`bg-slate-900 border border-slate-800 rounded-3xl px-12 flex flex-col items-center gap-2 ${manual ? 'py-6' : 'py-10'}`}>
+            <p className="text-xs text-slate-500 uppercase tracking-widest">{manual ? 'Peso (captura manual)' : 'Peso'}</p>
             <p className="text-6xl font-black tabular-nums">{pesoKg.toFixed(3)} <span className="text-2xl text-slate-500">kg</span></p>
           </div>
 
@@ -286,6 +331,10 @@ export default function BasculaKioskoPage() {
             <p className="text-xs text-slate-500 uppercase tracking-widest">Total a pagar</p>
             <p className="text-5xl font-black text-amber-400">${total.toFixed(2)}</p>
           </div>
+
+          {manual && step === 'weighing' && (
+            <TecladoPeso onTecla={teclaPeso} onBorrarTodo={() => { setPesoTexto(''); setPesoKg(0); }} />
+          )}
 
           <button
             onClick={confirmarPesaje}
@@ -298,7 +347,7 @@ export default function BasculaKioskoPage() {
           </button>
 
           {pesoKg <= 0 && step === 'weighing' && (
-            <p className="text-xs text-slate-500">Coloca el producto en la báscula...</p>
+            <p className="text-xs text-slate-500">{manual ? 'Escribe el peso en kg con el teclado...' : 'Coloca el producto en la báscula...'}</p>
           )}
         </div>
       )}

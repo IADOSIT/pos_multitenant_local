@@ -2319,7 +2319,7 @@ export default function ConfiguracionPage() {
                       {[
                         { modo: 'auto' as const, titulo: 'Automatico (recomendado)', ayuda: 'La bascula conectada a esta PC; si no hay, la que llegue por la red.' },
                         { modo: 'local' as const, titulo: 'Solo la de esta PC', ayuda: 'Nunca lee basculas de otras computadoras, ni con internet.' },
-                        { modo: 'apagado' as const, titulo: 'Apagada', ayuda: 'No lee ninguna bascula: el peso se captura a mano.' },
+                        { modo: 'apagado' as const, titulo: 'Apagada', ayuda: 'No lee ninguna bascula: el peso se captura a mano, en caja y en el kiosko.' },
                       ].map((op) => (
                         <button
                           key={op.modo}
